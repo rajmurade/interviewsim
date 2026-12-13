@@ -70,6 +70,7 @@ def end_session(session_id: int, db: Session = Depends(get_db)):
         )
     interview.status = "completed"
     interview.completed_at = utcnow()
+    interview.current_question_id = None
     db.commit()
     db.refresh(interview)
     return interview

@@ -66,7 +66,6 @@ def submit_response(
 @router.get("/{session_id}/responses", response_model=list[ResponseRead])
 def list_responses(session_id: int, db: Session = Depends(get_db)):
     interview = get_session_or_404(db, session_id)
-    require_in_progress(interview)
 
     rows = db.execute(
         select(Response, Question.question_text)

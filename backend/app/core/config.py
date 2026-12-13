@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     FRONTEND_ORIGIN: str = "http://localhost:5173"
     # SQLite by default; set a Postgres URL to deploy, no code changes needed.
     DATABASE_URL: str = DEFAULT_DATABASE_URL
+    LLM_BASE_URL: str = "https://openrouter.ai/api/v1"
+    # No default: evaluation is unavailable until a model is configured.
+    LLM_MODEL: str = ""
     LLM_API_KEY: str = ""
 
 

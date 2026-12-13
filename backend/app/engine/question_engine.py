@@ -37,6 +37,15 @@ DIFFICULTY_MAP: dict[str, str] = {
     "adaptive": "medium",
 }
 
+# Which question interview_types a session type may draw from.
+INTERVIEW_TYPE_QUESTION_TYPES: dict[str, set[str]] = {
+    "technical": {"technical"},
+    "coding": {"coding", "technical"},
+    "hr": {"hr"},
+    "behavioural": {"behavioural"},
+    "mixed": {"technical", "coding", "hr", "behavioural"},
+}
+
 # Questions answered before the session completes, keyed by duration in minutes.
 QUESTION_BUDGETS: dict[int, int] = {10: 5, 20: 8, 30: 10, 45: 15}
 
@@ -62,8 +71,14 @@ def select_next_question(
     asked = set(asked_question_ids)
     questions = db.scalars(
         select(Question)
-        .where(Question.category == session.job_role)
-        .where(Question.topic.in_(JOB_ROLE_TOPICS[session.job_role]))
+        .where(Question.category.in_([session.job_role, "general"]))
+        .where(
+            (Question.category == "general")
+            | Question.topic.in_(JOB_ROLE_TOPICS[session.job_role])
+        )
+        .where(
+            Question.interview_type.in_(INTERVIEW_TYPE_QUESTION_TYPES[session.interview_type])
+        )
     ).all()
     candidates = [question for question in questions if question.question_id not in asked]
     candidates.sort(

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 
+from app.api.evaluations import router as evaluations_router
 from app.api.interviews import router as interviews_router
 from app.api.questions import router as questions_router
 from app.api.responses import router as responses_router
@@ -36,6 +37,7 @@ app.add_middleware(
 app.include_router(interviews_router)
 app.include_router(questions_router)
 app.include_router(responses_router)
+app.include_router(evaluations_router)
 
 
 @app.get("/health")

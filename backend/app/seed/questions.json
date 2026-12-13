@@ -796,5 +796,173 @@
       "must_mention": ["latency or error rates", "drift monitoring"],
       "bonus": ["business outcomes", "alert thresholds"]
     }
+  },
+  {
+    "category": "general",
+    "interview_type": "hr",
+    "topic": "motivation",
+    "difficulty": "easy",
+    "question_text": "Why are you interested in this role, and what do you know about the company?",
+    "expected_concepts": [
+      "Motivation tied to the role",
+      "Specific interest in the company or product",
+      "How the role fits their goals"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["concrete role motivation"],
+      "bonus": ["company research"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "hr",
+    "topic": "career_goals",
+    "difficulty": "easy",
+    "question_text": "Where do you see your career in the next two to three years?",
+    "expected_concepts": [
+      "Realistic short-term goals",
+      "Connection to the current role",
+      "Willingness to grow"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["specific goals"],
+      "bonus": ["how this role contributes"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "hr",
+    "topic": "communication",
+    "difficulty": "easy",
+    "question_text": "How would you explain a complex technical idea to a non-technical colleague?",
+    "expected_concepts": [
+      "Plain language",
+      "A concrete analogy or example",
+      "Checking understanding",
+      "Avoiding jargon"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["plain language", "analogy or example"],
+      "bonus": ["checking understanding"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "hr",
+    "topic": "ambiguity",
+    "difficulty": "medium",
+    "question_text": "How do you stay productive when the requirements for a task are unclear?",
+    "expected_concepts": [
+      "Ask clarifying questions",
+      "Make assumptions explicit",
+      "Deliver incrementally",
+      "Communicate risks"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["clarifying with stakeholders", "stating assumptions"],
+      "bonus": ["incremental delivery"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "hr",
+    "topic": "prioritisation",
+    "difficulty": "medium",
+    "question_text": "How do you prioritise your work when several tasks have competing deadlines?",
+    "expected_concepts": [
+      "Explicit prioritisation criteria such as impact",
+      "Discussing trade-offs",
+      "A time-based plan",
+      "Communicating what may slip"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["explicit prioritisation criteria", "communicating trade-offs"],
+      "bonus": ["concrete example"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "behavioural",
+    "topic": "teamwork",
+    "difficulty": "easy",
+    "question_text": "Tell me about a time you worked with others to deliver something.",
+    "expected_concepts": [
+      "A specific situation",
+      "Their own contribution",
+      "How the team collaborated",
+      "The outcome"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["concrete example", "own role"],
+      "bonus": ["outcome or reflection"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "behavioural",
+    "topic": "learning",
+    "difficulty": "easy",
+    "question_text": "Describe a time you had to learn something new quickly.",
+    "expected_concepts": [
+      "The situation and deadline",
+      "How they learned it",
+      "The result",
+      "What they took away"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["concrete example", "learning approach"],
+      "bonus": ["result"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "behavioural",
+    "topic": "communication",
+    "difficulty": "easy",
+    "question_text": "Tell me about a time you had to communicate a difficult message to a teammate.",
+    "expected_concepts": [
+      "A specific situation",
+      "Clear and respectful delivery",
+      "The outcome",
+      "What they learned"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["specific situation", "respectful delivery"],
+      "bonus": ["outcome"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "behavioural",
+    "topic": "conflict",
+    "difficulty": "medium",
+    "question_text": "Tell me about a conflict you had with a colleague and how you resolved it.",
+    "expected_concepts": [
+      "The situation",
+      "Both perspectives",
+      "Steps taken to resolve it",
+      "Resolution and learning"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["objective account", "resolution steps"],
+      "bonus": ["learning"]
+    }
+  },
+  {
+    "category": "general",
+    "interview_type": "behavioural",
+    "topic": "failure",
+    "difficulty": "medium",
+    "question_text": "Describe a time you failed and what you learned from it.",
+    "expected_concepts": [
+      "A specific failure",
+      "Own responsibility",
+      "The lesson learned",
+      "How their behaviour changed"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["specific failure", "lesson learned"],
+      "bonus": ["changed behaviour"]
+    }
   }
 ]

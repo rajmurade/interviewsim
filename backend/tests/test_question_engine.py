@@ -5,16 +5,32 @@ from app.engine.question_engine import select_next_question
 from app.seed.seed import seed_questions
 
 
-def _session(job_role: str = "python", difficulty: str = "easy") -> InterviewSession:
+def _session(
+    job_role: str = "python",
+    difficulty: str = "easy",
+    interview_type: str = "technical",
+) -> InterviewSession:
     return InterviewSession(
         job_role=job_role,
         experience_level="beginner",
-        interview_type="technical",
+        interview_type=interview_type,
         difficulty=difficulty,
         duration=20,
         mode="text",
         status="in_progress",
     )
+
+
+def _walk(db_session, session: InterviewSession, count: int) -> list[Question]:
+    asked: list[int] = []
+    picked: list[Question] = []
+    for _ in range(count):
+        question = select_next_question(db_session, session, asked)
+        if question is None:
+            break
+        picked.append(question)
+        asked.append(question.question_id)
+    return picked
 
 
 def test_selection_respects_role_and_difficulty(db_session):
@@ -34,7 +50,9 @@ def test_selection_falls_back_to_easier_before_harder(db_session):
     seed_questions(db_session)
     medium_ids = db_session.scalars(
         select(Question.question_id).where(
-            Question.category == "python", Question.difficulty == "medium"
+            Question.category == "python",
+            Question.interview_type == "technical",
+            Question.difficulty == "medium",
         )
     ).all()
 
@@ -55,3 +73,38 @@ def test_returns_none_when_bank_is_exhausted(db_session):
         select(Question.question_id).where(Question.category == "python")
     ).all()
     assert select_next_question(db_session, _session("python"), every_python_id) is None
+
+
+def test_hr_session_only_draws_hr_questions(db_session):
+    seed_questions(db_session)
+    questions = _walk(db_session, _session(interview_type="hr"), 6)
+
+    assert len(questions) == 5
+    assert all(question.interview_type == "hr" for question in questions)
+    assert all(question.category == "general" for question in questions)
+
+
+def test_behavioural_session_only_draws_behavioural_questions(db_session):
+    seed_questions(db_session)
+    questions = _walk(db_session, _session(interview_type="behavioural"), 6)
+
+    assert len(questions) == 5
+    assert all(question.interview_type == "behavioural" for question in questions)
+
+
+def test_mixed_session_draws_from_both_banks(db_session):
+    seed_questions(db_session)
+    questions = _walk(db_session, _session(interview_type="mixed"), 15)
+    types = {question.interview_type for question in questions}
+
+    assert "technical" in types
+    assert types & {"hr", "behavioural"}
+
+
+def test_technical_session_is_unaffected_by_general_rows(db_session):
+    seed_questions(db_session)
+    questions = _walk(db_session, _session(interview_type="technical"), 8)
+
+    assert len(questions) == 8
+    assert all(question.interview_type == "technical" for question in questions)
+    assert all(question.category == "python" for question in questions)

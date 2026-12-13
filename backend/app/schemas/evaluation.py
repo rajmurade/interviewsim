@@ -1,0 +1,46 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+UnderstandingLevel = Literal["weak", "partial", "good", "strong"]
+NextAction = Literal["follow_up", "harder", "easier", "clarify", "next_topic", "end"]
+
+
+class EvaluationScores(BaseModel):
+    correctness: int = Field(ge=0, le=10)
+    understanding: int = Field(ge=0, le=10)
+    completeness: int = Field(ge=0, le=10)
+    reasoning: int = Field(ge=0, le=10)
+    practical_application: int = Field(ge=0, le=10)
+    communication: int = Field(ge=0, le=10)
+
+
+class EvaluationOutput(BaseModel):
+    scores: EvaluationScores
+    correct_concepts: list[str]
+    missing_concepts: list[str]
+    incorrect_claims: list[str]
+    understanding_level: UnderstandingLevel
+    next_action: NextAction
+    follow_up_question: str | None
+    feedback: str
+
+
+class EvaluationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    evaluation_id: int
+    response_id: int
+    correctness_score: int
+    understanding_score: int
+    completeness_score: int
+    reasoning_score: int
+    practical_application_score: int
+    communication_score: int
+    correct_concepts: list[str]
+    missing_concepts: list[str]
+    incorrect_claims: list[str]
+    understanding_level: str
+    next_action: str
+    follow_up_question: str | None
+    feedback: str

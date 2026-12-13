@@ -128,3 +128,22 @@ def test_full_budget_completes_session(client):
     session = client.get(f"/api/interviews/{session_id}").json()
     assert session["status"] == "completed"
     assert session["completed_at"] is not None
+
+    transcript = client.get(f"/api/interviews/{session_id}/responses")
+    assert transcript.status_code == 200
+    assert len(transcript.json()) == 8
+
+
+def test_responses_readable_after_end(client, db_session):
+    from app.database.models import InterviewSession
+
+    session_id = _started_session(client)
+    current = _current(client, session_id)
+    _answer(client, session_id, current["question_id"])
+
+    assert client.post(f"/api/interviews/{session_id}/end").status_code == 200
+
+    transcript = client.get(f"/api/interviews/{session_id}/responses")
+    assert transcript.status_code == 200
+    assert len(transcript.json()) == 1
+    assert db_session.get(InterviewSession, session_id).current_question_id is None

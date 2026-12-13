@@ -16,7 +16,9 @@ class QuestionPublic(BaseModel):
 
 class ResponseSubmit(BaseModel):
     question_id: int
-    response_text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    response_text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
 
 
 class ResponseRead(BaseModel):

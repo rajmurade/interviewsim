@@ -50,6 +50,9 @@ class Question(Base):
 
     question_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     category: Mapped[str] = mapped_column(String, nullable=False)
+    interview_type: Mapped[str] = mapped_column(
+        String, nullable=False, default="technical"
+    )
     topic: Mapped[str] = mapped_column(String, nullable=False)
     difficulty: Mapped[str] = mapped_column(String, nullable=False)
     question_text: Mapped[str] = mapped_column(Text, nullable=False)
@@ -84,8 +87,15 @@ class Evaluation(Base):
     understanding_score: Mapped[int] = mapped_column(Integer, nullable=False)
     completeness_score: Mapped[int] = mapped_column(Integer, nullable=False)
     reasoning_score: Mapped[int] = mapped_column(Integer, nullable=False)
+    practical_application_score: Mapped[int] = mapped_column(Integer, nullable=False)
+    communication_score: Mapped[int] = mapped_column(Integer, nullable=False)
+    correct_concepts: Mapped[list] = mapped_column(JSON, nullable=False)
     feedback: Mapped[str] = mapped_column(Text, nullable=False)
     missing_concepts: Mapped[list] = mapped_column(JSON, nullable=False)
+    incorrect_claims: Mapped[list] = mapped_column(JSON, nullable=False)
+    understanding_level: Mapped[str] = mapped_column(String, nullable=False)
+    next_action: Mapped[str] = mapped_column(String, nullable=False)
+    follow_up_question: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class PerformanceHistory(Base):

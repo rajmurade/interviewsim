@@ -20,7 +20,9 @@ cp .env.example .env
 | `APP_NAME` | Backend app title |
 | `FRONTEND_ORIGIN` | Allowed CORS origin (default `http://localhost:5173`) |
 | `DATABASE_URL` | SQLite by default (`backend/interviewsim.db`, resolved from the backend directory); set a Postgres URL to deploy |
-| `LLM_API_KEY` | Server-side LLM key placeholder; never expose to the frontend |
+| `LLM_BASE_URL` | OpenAI-compatible endpoint (default `https://openrouter.ai/api/v1`) |
+| `LLM_MODEL` | Model ID used for evaluation; evaluation returns 503 while this or the key is empty |
+| `LLM_API_KEY` | Server-side LLM key; never expose to the frontend |
 
 Optional frontend override: `VITE_API_URL` (defaults to `http://localhost:8000`).
 
