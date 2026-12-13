@@ -1,0 +1,800 @@
+[
+  {
+    "category": "python",
+    "topic": "fundamentals",
+    "difficulty": "easy",
+    "question_text": "What is the difference between a list and a tuple in Python?",
+    "expected_concepts": [
+      "Lists are mutable; tuples are immutable",
+      "Tuples can be hashed and used as dictionary keys",
+      "Lists use square brackets; tuples use parentheses"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["mutability difference"],
+      "bonus": ["tuple hashability", "memory or performance trade-off"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "fundamentals",
+    "difficulty": "easy",
+    "question_text": "What is the difference between == and is in Python?",
+    "expected_concepts": [
+      "== compares values",
+      "is compares object identity",
+      "Small interned values can make is misleading"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["value comparison", "identity comparison"],
+      "bonus": ["object interning"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "fundamentals",
+    "difficulty": "medium",
+    "question_text": "Explain how Python's memory management and garbage collection work.",
+    "expected_concepts": [
+      "Reference counting frees objects when the count reaches zero",
+      "A cycle collector handles reference cycles",
+      "The gc module can be inspected and tuned"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["reference counting", "cycle detection"],
+      "bonus": ["gc module", "finalizer caveats"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "oop",
+    "difficulty": "easy",
+    "question_text": "What is the purpose of __init__ in a Python class?",
+    "expected_concepts": [
+      "Initialises a new instance",
+      "Runs automatically after object creation",
+      "self refers to the instance being created"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["initialises instance state"],
+      "bonus": ["difference from __new__"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "oop",
+    "difficulty": "medium",
+    "question_text": "Explain the difference between instance methods, @classmethod and @staticmethod.",
+    "expected_concepts": [
+      "Instance methods receive self",
+      "Class methods receive cls",
+      "Static methods receive neither",
+      "Each has a different use case"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["instance method takes self", "classmethod takes cls", "staticmethod takes neither"],
+      "bonus": ["alternative constructors via classmethod"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "oop",
+    "difficulty": "hard",
+    "question_text": "How does Python resolve methods in a multiple-inheritance hierarchy? Explain the MRO and C3 linearisation.",
+    "expected_concepts": [
+      "Method Resolution Order defines lookup order",
+      "C3 linearisation produces a consistent order",
+      "The diamond problem motivates the design",
+      "mro() and super() follow the MRO"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["MRO", "C3 linearisation", "super follows the MRO"],
+      "bonus": ["diamond problem example"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "data_structures",
+    "difficulty": "easy",
+    "question_text": "What is the difference between a list and a set in Python?",
+    "expected_concepts": [
+      "Lists are ordered and allow duplicates",
+      "Sets are unordered and hold unique values",
+      "Set membership is average O(1)"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["ordering", "duplicate handling", "set membership speed"],
+      "bonus": ["hashing requirement", "unhashable elements"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "data_structures",
+    "difficulty": "medium",
+    "question_text": "How does a Python dictionary provide average O(1) lookups?",
+    "expected_concepts": [
+      "Backed by a hash table",
+      "Keys are hashed to buckets",
+      "Collisions are handled internally",
+      "The table resizes as it fills"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["hash table", "hashing", "collision handling"],
+      "bonus": ["load factor or resizing"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "data_structures",
+    "difficulty": "medium",
+    "question_text": "When would you use a collections.deque instead of a list?",
+    "expected_concepts": [
+      "Fast appends and pops at both ends",
+      "List front operations are O(n)",
+      "maxlen supports bounded buffers",
+      "Common for queues and sliding windows"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["O(1) operations at both ends", "list front operations are O(n)"],
+      "bonus": ["maxlen usage"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "data_structures",
+    "difficulty": "hard",
+    "question_text": "Compare the time complexity of common operations on lists, dictionaries and sets, and say when you would choose each.",
+    "expected_concepts": [
+      "List indexing is O(1) but membership is O(n)",
+      "Dictionary and set membership is average O(1)",
+      "Insert and delete trade-offs differ",
+      "Memory overhead differs"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["O(1) dict and set membership", "O(n) list membership"],
+      "bonus": ["memory trade-off", "ordering guarantees"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "algorithms",
+    "difficulty": "easy",
+    "question_text": "What is the time complexity of binary search, and what precondition does it require?",
+    "expected_concepts": [
+      "O(log n) time",
+      "Input must be sorted",
+      "The search space halves each step"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["O(log n)", "sorted input"],
+      "bonus": ["iterative versus recursive implementation"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "algorithms",
+    "difficulty": "medium",
+    "question_text": "Explain the difference between breadth-first search and depth-first search, and when you would choose one over the other.",
+    "expected_concepts": [
+      "BFS uses a queue and explores level by level",
+      "DFS uses a stack or recursion",
+      "BFS finds shortest paths in unweighted graphs",
+      "Memory trade-offs differ"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["queue versus stack", "BFS shortest path on unweighted graphs"],
+      "bonus": ["memory complexity comparison"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "algorithms",
+    "difficulty": "hard",
+    "question_text": "Explain dynamic programming and give an example where it beats naive recursion.",
+    "expected_concepts": [
+      "Overlapping subproblems",
+      "Optimal substructure",
+      "Memoisation or tabulation",
+      "A concrete example such as Fibonacci or knapsack"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["overlapping subproblems", "memoisation or tabulation"],
+      "bonus": ["concrete complexity comparison"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "sql",
+    "difficulty": "easy",
+    "question_text": "What is the difference between WHERE and HAVING in SQL?",
+    "expected_concepts": [
+      "WHERE filters rows before grouping",
+      "HAVING filters groups after aggregation",
+      "Aggregates cannot be used in WHERE"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["WHERE filters rows", "HAVING filters groups"],
+      "bonus": ["query execution order"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "sql",
+    "difficulty": "medium",
+    "question_text": "Explain the difference between an INNER JOIN and a LEFT JOIN with an example.",
+    "expected_concepts": [
+      "INNER returns only matching rows",
+      "LEFT keeps all left-side rows",
+      "Missing right-side values become NULL",
+      "A concrete example from two tables"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["inner returns matches only", "left keeps all left rows"],
+      "bonus": ["NULL handling example"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "apis",
+    "difficulty": "easy",
+    "question_text": "What is the difference between the GET and POST HTTP methods?",
+    "expected_concepts": [
+      "GET retrieves data and is safe",
+      "POST submits data and may change state",
+      "GET parameters go in the URL; POST usually uses a body",
+      "Caching semantics differ"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["GET retrieves, POST submits", "POST is not safe"],
+      "bonus": ["idempotency", "caching behaviour"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "apis",
+    "difficulty": "medium",
+    "question_text": "What does idempotency mean in HTTP, and which methods are idempotent?",
+    "expected_concepts": [
+      "Repeating the request has the same effect as one call",
+      "GET, PUT and DELETE are idempotent",
+      "POST is not idempotent",
+      "Safe is not the same as idempotent"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["repeated request has the same effect", "PUT and DELETE are idempotent", "POST is not idempotent"],
+      "bonus": ["safe versus idempotent distinction"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "problem_solving",
+    "difficulty": "easy",
+    "question_text": "Given a list of integers and a target sum, how would you find two numbers that add up to the target?",
+    "expected_concepts": [
+      "Brute force compares every pair in O(n^2)",
+      "A hash set of seen values gives O(n)",
+      "Duplicates and the no-solution case must be handled"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["hash set or map of seen values", "single pass O(n)"],
+      "bonus": ["edge cases"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "problem_solving",
+    "difficulty": "medium",
+    "question_text": "How would you check whether two strings are anagrams of each other?",
+    "expected_concepts": [
+      "Anagrams share the same character counts",
+      "Sorting and comparing is O(n log n)",
+      "A character count map is O(n)",
+      "A length check fails fast"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["character counts or sorting", "length check"],
+      "bonus": ["case or Unicode normalisation"]
+    }
+  },
+  {
+    "category": "python",
+    "topic": "problem_solving",
+    "difficulty": "hard",
+    "question_text": "Design a least-recently-used (LRU) cache with O(1) get and put operations.",
+    "expected_concepts": [
+      "Hash map for O(1) lookup",
+      "Doubly linked list tracks recency",
+      "Accessed items move to the front",
+      "The tail item is evicted when full"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["hash map plus doubly linked list", "O(1) get and put"],
+      "bonus": ["thread safety or capacity edge cases"]
+    }
+  },
+  {
+    "category": "frontend",
+    "topic": "javascript",
+    "difficulty": "easy",
+    "question_text": "What is the difference between let, const and var in JavaScript?",
+    "expected_concepts": [
+      "var is function-scoped",
+      "let and const are block-scoped",
+      "const prevents reassignment but not mutation",
+      "let and const have a temporal dead zone"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["var function scope", "let and const block scope"],
+      "bonus": ["temporal dead zone", "const object mutation"]
+    }
+  },
+  {
+    "category": "frontend",
+    "topic": "react",
+    "difficulty": "easy",
+    "question_text": "Why does React need a key prop when rendering lists?",
+    "expected_concepts": [
+      "Keys identify elements across renders",
+      "Stable keys preserve component state",
+      "Array indexes make poor keys when items reorder",
+      "Keys must be unique among siblings"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["identify elements between renders", "unique among siblings"],
+      "bonus": ["why index keys are risky"]
+    }
+  },
+  {
+    "category": "frontend",
+    "topic": "html_css",
+    "difficulty": "easy",
+    "question_text": "What is the difference between margin and padding in CSS?",
+    "expected_concepts": [
+      "Margin is space outside the border",
+      "Padding is space inside the border",
+      "Vertical margins can collapse",
+      "Both are part of the box model"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["margin outside", "padding inside"],
+      "bonus": ["margin collapsing"]
+    }
+  },
+  {
+    "category": "frontend",
+    "topic": "performance",
+    "difficulty": "medium",
+    "question_text": "How would you diagnose and improve slow initial load times in a React application?",
+    "expected_concepts": [
+      "Measure with browser devtools or Lighthouse",
+      "Reduce bundle size with code splitting and lazy loading",
+      "Analyse large dependencies",
+      "Use caching and compression"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["measure before optimising", "code splitting or bundle reduction"],
+      "bonus": ["Core Web Vitals"]
+    }
+  },
+  {
+    "category": "frontend",
+    "topic": "accessibility",
+    "difficulty": "medium",
+    "question_text": "What accessibility considerations matter when building a custom dropdown?",
+    "expected_concepts": [
+      "Full keyboard navigation",
+      "Appropriate ARIA roles and attributes",
+      "Focus management on open and close",
+      "Screen reader announcements",
+      "Sufficient colour contrast"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["keyboard support", "ARIA roles", "focus management"],
+      "bonus": ["announcing selection changes"]
+    }
+  },
+  {
+    "category": "backend",
+    "topic": "api_design",
+    "difficulty": "easy",
+    "question_text": "What is the difference between PUT and PATCH in a REST API?",
+    "expected_concepts": [
+      "PUT replaces the whole resource representation",
+      "PATCH applies a partial update",
+      "Both can be idempotent",
+      "Choose based on the update semantics"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["PUT full replacement", "PATCH partial update"],
+      "bonus": ["idempotency of both"]
+    }
+  },
+  {
+    "category": "backend",
+    "topic": "databases",
+    "difficulty": "easy",
+    "question_text": "What is a database index and why is it useful?",
+    "expected_concepts": [
+      "A separate structure enabling fast lookup",
+      "Speeds up reads",
+      "Slows writes and consumes storage",
+      "Index the columns you filter and join on"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["speeds up lookups", "write and storage cost"],
+      "bonus": ["composite indexes"]
+    }
+  },
+  {
+    "category": "backend",
+    "topic": "authentication",
+    "difficulty": "easy",
+    "question_text": "What is the difference between authentication and authorization?",
+    "expected_concepts": [
+      "Authentication verifies identity",
+      "Authorization decides what the identity may do",
+      "Both protect different parts of a request"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["authentication is who you are", "authorization is what you may do"],
+      "bonus": ["401 versus 403"]
+    }
+  },
+  {
+    "category": "backend",
+    "topic": "performance",
+    "difficulty": "medium",
+    "question_text": "A database query in your API became slow. How would you find and fix the bottleneck?",
+    "expected_concepts": [
+      "Measure with a query plan such as EXPLAIN",
+      "Add or correct indexes",
+      "Avoid N+1 query patterns",
+      "Paginate or cache results"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["EXPLAIN or query plan", "indexing"],
+      "bonus": ["N+1 detection", "caching"]
+    }
+  },
+  {
+    "category": "backend",
+    "topic": "error_handling",
+    "difficulty": "medium",
+    "question_text": "How should a web API communicate errors to its clients?",
+    "expected_concepts": [
+      "Correct HTTP status codes",
+      "Machine-readable and consistent error body",
+      "No internal stack traces or secrets leaked",
+      "Correlation identifiers for debugging"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["appropriate status codes", "structured error body"],
+      "bonus": ["not leaking internals", "correlation ids"]
+    }
+  },
+  {
+    "category": "fullstack",
+    "topic": "frontend",
+    "difficulty": "easy",
+    "question_text": "What is the difference between client-side rendering and server-side rendering?",
+    "expected_concepts": [
+      "CSR builds the UI in the browser",
+      "SSR sends rendered HTML from the server",
+      "Trade-offs in SEO and initial load",
+      "Client-side code still hydrates an SSR page"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["where HTML is generated", "SEO or initial load trade-off"],
+      "bonus": ["hydration"]
+    }
+  },
+  {
+    "category": "fullstack",
+    "topic": "backend",
+    "difficulty": "easy",
+    "question_text": "What is the role of a web server in a full-stack application?",
+    "expected_concepts": [
+      "Accepts HTTP requests",
+      "Routes requests to application code",
+      "Serves static assets and manages TLS",
+      "Often proxies to an application server"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["handles HTTP requests", "routes to application logic"],
+      "bonus": ["reverse proxy role"]
+    }
+  },
+  {
+    "category": "fullstack",
+    "topic": "databases",
+    "difficulty": "easy",
+    "question_text": "What is a foreign key and why does it matter?",
+    "expected_concepts": [
+      "References a primary key in another table",
+      "Enforces referential integrity",
+      "Prevents orphan rows",
+      "Affects insert and delete behaviour"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["references another table's key", "referential integrity"],
+      "bonus": ["ON DELETE behaviour"]
+    }
+  },
+  {
+    "category": "fullstack",
+    "topic": "api_design",
+    "difficulty": "medium",
+    "question_text": "How would you design the API for creating and listing interview sessions?",
+    "expected_concepts": [
+      "POST creates a session",
+      "GET lists sessions",
+      "Request and response schemas",
+      "Status codes and validation",
+      "Pagination for the list endpoint"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["POST for create", "GET for list", "validation and status codes"],
+      "bonus": ["pagination"]
+    }
+  },
+  {
+    "category": "fullstack",
+    "topic": "deployment",
+    "difficulty": "medium",
+    "question_text": "What steps are involved in deploying a full-stack application to production?",
+    "expected_concepts": [
+      "Build frontend and backend artifacts",
+      "Configure environment variables and secrets",
+      "Provision the database",
+      "Apply migrations",
+      "Set up monitoring and logging"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["environment and secrets configuration", "database provisioning"],
+      "bonus": ["monitoring", "rollback plan"]
+    }
+  },
+  {
+    "category": "data_analyst",
+    "topic": "sql",
+    "difficulty": "easy",
+    "question_text": "What does GROUP BY do in SQL?",
+    "expected_concepts": [
+      "Groups rows that share values",
+      "Usually used with aggregate functions",
+      "HAVING filters the resulting groups"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["groups rows by column values", "aggregates per group"],
+      "bonus": ["HAVING"]
+    }
+  },
+  {
+    "category": "data_analyst",
+    "topic": "statistics",
+    "difficulty": "easy",
+    "question_text": "What is the difference between the mean and the median?",
+    "expected_concepts": [
+      "Mean is the arithmetic average",
+      "Median is the middle value",
+      "Median is robust to outliers",
+      "They differ most on skewed data"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["mean is the average", "median is the middle value", "outlier sensitivity"],
+      "bonus": ["skewness"]
+    }
+  },
+  {
+    "category": "data_analyst",
+    "topic": "excel",
+    "difficulty": "easy",
+    "question_text": "What is a pivot table used for?",
+    "expected_concepts": [
+      "Summarises large datasets",
+      "Groups by dimensions",
+      "Aggregates numeric values",
+      "Enables quick cross-tabulation"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["summarise data by grouping", "aggregation"],
+      "bonus": ["pivot charts"]
+    }
+  },
+  {
+    "category": "data_analyst",
+    "topic": "visualization",
+    "difficulty": "medium",
+    "question_text": "How do you choose the right chart type for a dataset?",
+    "expected_concepts": [
+      "Match the chart to the question being asked",
+      "Bars compare categories",
+      "Lines show trends over time",
+      "Histograms and box plots show distribution",
+      "Scatter plots show relationships"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["match the chart to the question", "bar, line or scatter examples"],
+      "bonus": ["honest axes and scales"]
+    }
+  },
+  {
+    "category": "data_analyst",
+    "topic": "business_metrics",
+    "difficulty": "medium",
+    "question_text": "How would you measure whether a new product feature is successful?",
+    "expected_concepts": [
+      "Define the success metric up front",
+      "Establish a baseline and target",
+      "Compare with an A/B test or cohort",
+      "Track guardrail metrics",
+      "Avoid vanity metrics"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["clear success metric", "baseline or comparison"],
+      "bonus": ["guardrail metrics", "statistical significance"]
+    }
+  },
+  {
+    "category": "data_scientist",
+    "topic": "statistics",
+    "difficulty": "easy",
+    "question_text": "Explain the phrase 'correlation does not imply causation'.",
+    "expected_concepts": [
+      "Correlation describes association only",
+      "Causation needs stronger evidence",
+      "Confounders can create spurious correlation",
+      "Randomised experiments support causal claims"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["association is not causation", "confounding variables"],
+      "bonus": ["experiments as causal evidence"]
+    }
+  },
+  {
+    "category": "data_scientist",
+    "topic": "python",
+    "difficulty": "easy",
+    "question_text": "What is the difference between a Python list and a NumPy array?",
+    "expected_concepts": [
+      "NumPy arrays are homogeneous",
+      "Vectorised operations are much faster",
+      "Arrays use less memory per element",
+      "Lists are general-purpose containers"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["homogeneous and vectorised", "performance or memory benefit"],
+      "bonus": ["broadcasting"]
+    }
+  },
+  {
+    "category": "data_scientist",
+    "topic": "machine_learning",
+    "difficulty": "easy",
+    "question_text": "What is overfitting and how can you detect it?",
+    "expected_concepts": [
+      "The model memorises training data",
+      "Generalisation to unseen data suffers",
+      "Validation performance lags training performance",
+      "Regularisation or more data can help"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["memorises training data", "validation performance suffers"],
+      "bonus": ["learning curves", "regularisation"]
+    }
+  },
+  {
+    "category": "data_scientist",
+    "topic": "data_cleaning",
+    "difficulty": "medium",
+    "question_text": "How do you handle missing values in a dataset?",
+    "expected_concepts": [
+      "Understand why the data is missing",
+      "Choose between dropping and imputing",
+      "Mean, median or mode imputation",
+      "Model-based imputation",
+      "Document the choices"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["assess the missingness", "deliberate impute or drop choice"],
+      "bonus": ["bias introduced by imputation"]
+    }
+  },
+  {
+    "category": "data_scientist",
+    "topic": "experimentation",
+    "difficulty": "medium",
+    "question_text": "What is an A/B test and what are its key assumptions?",
+    "expected_concepts": [
+      "Randomised split into control and treatment",
+      "One change at a time",
+      "Sufficient sample size and power",
+      "No peeking and no contamination",
+      "Statistical significance"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["randomised controlled split", "sample size or power"],
+      "bonus": ["multiple testing", "novelty effects"]
+    }
+  },
+  {
+    "category": "ml_engineer",
+    "topic": "machine_learning",
+    "difficulty": "easy",
+    "question_text": "What is the difference between training and inference?",
+    "expected_concepts": [
+      "Training fits model parameters",
+      "Inference applies the trained model",
+      "Compute and latency needs differ",
+      "Feature consistency between the two matters"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["training learns parameters", "inference makes predictions"],
+      "bonus": ["training-serving skew"]
+    }
+  },
+  {
+    "category": "ml_engineer",
+    "topic": "python",
+    "difficulty": "easy",
+    "question_text": "What is the difference between a Python list and a generator, and why does it matter for large datasets?",
+    "expected_concepts": [
+      "Generators produce values lazily",
+      "Lists materialise every item",
+      "Generators save memory",
+      "Generators can usually be iterated once"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["lazy evaluation", "memory savings"],
+      "bonus": ["one-pass iteration limitation"]
+    }
+  },
+  {
+    "category": "ml_engineer",
+    "topic": "data_pipelines",
+    "difficulty": "easy",
+    "question_text": "What is a data pipeline?",
+    "expected_concepts": [
+      "A series of steps that move and transform data",
+      "Sources, transforms and destinations",
+      "Scheduling and error handling",
+      "Idempotency matters for reruns"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["moves and transforms data", "scheduled or triggered execution"],
+      "bonus": ["idempotency and retries"]
+    }
+  },
+  {
+    "category": "ml_engineer",
+    "topic": "model_deployment",
+    "difficulty": "medium",
+    "question_text": "What is model drift and why does it matter in production?",
+    "expected_concepts": [
+      "Input distributions change over time",
+      "The input-to-target relationship can change",
+      "Accuracy degrades silently",
+      "Monitoring and retraining are needed"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["data or concept drift", "performance degrades over time"],
+      "bonus": ["retraining triggers"]
+    }
+  },
+  {
+    "category": "ml_engineer",
+    "topic": "monitoring",
+    "difficulty": "medium",
+    "question_text": "What would you monitor after deploying a machine learning model to production?",
+    "expected_concepts": [
+      "Prediction latency and error rates",
+      "Input distribution drift",
+      "Prediction distribution",
+      "Business metrics",
+      "Alerts and dashboards"
+    ],
+    "evaluation_rubric": {
+      "must_mention": ["latency or error rates", "drift monitoring"],
+      "bonus": ["business outcomes", "alert thresholds"]
+    }
+  }
+]

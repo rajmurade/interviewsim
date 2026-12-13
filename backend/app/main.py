@@ -2,17 +2,25 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import func, select
 
 from app.api.interviews import router as interviews_router
+from app.api.questions import router as questions_router
+from app.api.responses import router as responses_router
 from app.core.config import settings
 from app.database import models  # noqa: F401  (registers tables on Base.metadata)
-from app.database.db import Base, engine
+from app.database.db import Base, SessionLocal, engine
+from app.database.models import Question
+from app.seed.seed import seed_questions
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     # shortcut: create_all instead of migrations, add Alembic when the schema stabilizes
     Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        if db.scalar(select(func.count()).select_from(Question)) == 0:
+            seed_questions(db)
     yield
 
 
@@ -26,6 +34,8 @@ app.add_middleware(
 )
 
 app.include_router(interviews_router)
+app.include_router(questions_router)
+app.include_router(responses_router)
 
 
 @app.get("/health")

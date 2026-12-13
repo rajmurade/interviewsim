@@ -2,7 +2,10 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+BASE_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = BASE_DIR.parent / ".env"
+# Resolved against the backend/ directory so the DB path does not depend on the cwd.
+DEFAULT_DATABASE_URL = f"sqlite:///{(BASE_DIR / 'interviewsim.db').as_posix()}"
 
 
 class Settings(BaseSettings):
@@ -10,8 +13,8 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "InterviewSim"
     FRONTEND_ORIGIN: str = "http://localhost:5173"
-    # SQLite by default; point this at a Postgres URL to deploy, no code changes needed.
-    DATABASE_URL: str = "sqlite:///./interviewsim.db"
+    # SQLite by default; set a Postgres URL to deploy, no code changes needed.
+    DATABASE_URL: str = DEFAULT_DATABASE_URL
     LLM_API_KEY: str = ""
 
 

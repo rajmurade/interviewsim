@@ -1,0 +1,75 @@
+from collections.abc import Sequence
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database.models import InterviewSession, Question
+
+JOB_ROLE_TOPICS: dict[str, list[str]] = {
+    "python": [
+        "fundamentals",
+        "oop",
+        "data_structures",
+        "algorithms",
+        "sql",
+        "apis",
+        "problem_solving",
+    ],
+    "frontend": ["javascript", "react", "html_css", "performance", "accessibility"],
+    "backend": ["api_design", "databases", "authentication", "performance", "error_handling"],
+    "fullstack": ["frontend", "backend", "databases", "api_design", "deployment"],
+    "data_analyst": ["sql", "statistics", "excel", "visualization", "business_metrics"],
+    "data_scientist": [
+        "statistics",
+        "python",
+        "machine_learning",
+        "data_cleaning",
+        "experimentation",
+    ],
+    "ml_engineer": ["machine_learning", "model_deployment", "data_pipelines", "python", "monitoring"],
+}
+
+# Adaptive behaves as medium until the adaptive engine lands.
+DIFFICULTY_MAP: dict[str, str] = {
+    "easy": "easy",
+    "medium": "medium",
+    "hard": "hard",
+    "adaptive": "medium",
+}
+
+# Questions answered before the session completes, keyed by duration in minutes.
+QUESTION_BUDGETS: dict[int, int] = {10: 5, 20: 8, 30: 10, 45: 15}
+
+_DIFFICULTY_RANK = {"easy": 0, "medium": 1, "hard": 2}
+
+
+def _difficulty_rank_key(difficulty: str, target: str) -> tuple[int, int]:
+    """Target difficulty first, then nearest easier, then nearest harder."""
+    rank = _DIFFICULTY_RANK[difficulty]
+    target_rank = _DIFFICULTY_RANK[target]
+    if rank == target_rank:
+        return (0, 0)
+    if rank < target_rank:
+        return (1, target_rank - rank)
+    return (2, rank - target_rank)
+
+
+def select_next_question(
+    db: Session, session: InterviewSession, asked_question_ids: Sequence[int]
+) -> Question | None:
+    """Deterministic pick for the session's role; None once the role's bank is exhausted."""
+    target = DIFFICULTY_MAP[session.difficulty]
+    asked = set(asked_question_ids)
+    questions = db.scalars(
+        select(Question)
+        .where(Question.category == session.job_role)
+        .where(Question.topic.in_(JOB_ROLE_TOPICS[session.job_role]))
+    ).all()
+    candidates = [question for question in questions if question.question_id not in asked]
+    candidates.sort(
+        key=lambda question: (
+            *_difficulty_rank_key(question.difficulty, target),
+            question.question_id,
+        )
+    )
+    return candidates[0] if candidates else None

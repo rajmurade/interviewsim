@@ -19,7 +19,7 @@ cp .env.example .env
 |---|---|
 | `APP_NAME` | Backend app title |
 | `FRONTEND_ORIGIN` | Allowed CORS origin (default `http://localhost:5173`) |
-| `DATABASE_URL` | SQLite by default (`sqlite:///./interviewsim.db`); set a Postgres URL to deploy |
+| `DATABASE_URL` | SQLite by default (`backend/interviewsim.db`, resolved from the backend directory); set a Postgres URL to deploy |
 | `LLM_API_KEY` | Server-side LLM key placeholder; never expose to the frontend |
 
 Optional frontend override: `VITE_API_URL` (defaults to `http://localhost:8000`).

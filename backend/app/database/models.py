@@ -39,6 +39,10 @@ class InterviewSession(Base):
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The question currently on the table; null until the first selection, cleared at the end.
+    current_question_id: Mapped[int | None] = mapped_column(
+        ForeignKey("questions.question_id"), nullable=True
+    )
 
 
 class Question(Base):
