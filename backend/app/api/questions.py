@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.api.interviews import get_session_or_404, require_in_progress
 from app.database.db import get_db
-from app.database.models import InterviewSession, Question, Response
-from app.engine.question_engine import select_next_question
+from app.database.models import InterviewSession, Question, Response, utcnow
+from app.engine import adaptive_engine
 from app.schemas.question import QuestionPublic
 
 router = APIRouter(prefix="/api/interviews", tags=["questions"])
@@ -27,8 +27,14 @@ def current_question(session_id: int, db: Session = Depends(get_db)):
     require_in_progress(interview)
 
     if interview.current_question_id is None:
-        question = select_next_question(db, interview, asked_question_ids(db, interview))
+        question = adaptive_engine.next_question(
+            db, interview, asked_question_ids(db, interview)
+        )
         if question is None:
+            # Bank exhausted before the budget: same early completion as the old loop.
+            interview.status = "completed"
+            interview.completed_at = utcnow()
+            db.commit()
             raise HTTPException(status_code=404, detail="No questions left for this session")
         interview.current_question_id = question.question_id
         db.commit()

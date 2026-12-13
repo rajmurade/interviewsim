@@ -1,0 +1,131 @@
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.database.models import Evaluation, InterviewSession, Question, Response
+from app.engine.question_engine import select_next_question
+
+SCORE_COLUMNS = (
+    "correctness_score",
+    "understanding_score",
+    "completeness_score",
+    "reasoning_score",
+    "practical_application_score",
+    "communication_score",
+)
+FIXED_DIFFICULTIES = {"easy", "medium", "hard"}
+FOLLOW_UP_ACTIONS = {"follow_up", "clarify"}
+
+
+def _mean_score(evaluation: Evaluation) -> float:
+    scores = [getattr(evaluation, column) for column in SCORE_COLUMNS]
+    return sum(scores) / len(scores)
+
+
+def _session_evaluations(db: Session, session: InterviewSession) -> list[Evaluation]:
+    return list(
+        db.scalars(
+            select(Evaluation)
+            .join(Response, Evaluation.response_id == Response.response_id)
+            .where(Response.session_id == session.session_id)
+            .order_by(Response.response_id)
+        ).all()
+    )
+
+
+def topic_profile(db: Session, session: InterviewSession) -> dict[str, dict]:
+    """This session's per-topic counts and mean of the six evaluation scores."""
+    rows = db.execute(
+        select(Question.topic, Evaluation)
+        .join(Response, Evaluation.response_id == Response.response_id)
+        .join(Question, Response.question_id == Question.question_id)
+        .where(Response.session_id == session.session_id)
+    ).all()
+
+    scores_by_topic: dict[str, list[float]] = {}
+    for topic, evaluation in rows:
+        scores_by_topic.setdefault(topic, []).append(_mean_score(evaluation))
+    return {
+        topic: {"count": len(scores), "avg": sum(scores) / len(scores)}
+        for topic, scores in scores_by_topic.items()
+    }
+
+
+def effective_difficulty(db: Session, session: InterviewSession) -> str:
+    if session.difficulty in FIXED_DIFFICULTIES:
+        return session.difficulty
+
+    scores = [_mean_score(evaluation) for evaluation in _session_evaluations(db, session)]
+    # Accumulated evidence: a single answer never moves an adaptive session.
+    if len(scores) < 2:
+        return "medium"
+    average = sum(scores) / len(scores)
+    if average >= 8:
+        return "hard"
+    if average <= 4:
+        return "easy"
+    return "medium"
+
+
+def latest_evaluation(db: Session, session: InterviewSession) -> Evaluation | None:
+    return db.scalars(
+        select(Evaluation)
+        .join(Response, Evaluation.response_id == Response.response_id)
+        .where(Response.session_id == session.session_id)
+        .order_by(Response.response_id.desc())
+        .limit(1)
+    ).first()
+
+
+def should_end(latest: Evaluation | None) -> bool:
+    return latest is not None and latest.next_action == "end"
+
+
+def _follow_up_question(db: Session, session: InterviewSession) -> Question | None:
+    latest = latest_evaluation(db, session)
+    if latest is None or latest.next_action not in FOLLOW_UP_ACTIONS:
+        return None
+    text = (latest.follow_up_question or "").strip()
+    if not text:
+        return None
+
+    newest_response_id = db.scalar(
+        select(func.max(Response.response_id)).where(
+            Response.session_id == session.session_id
+        )
+    )
+    # An older verdict must not ask the same follow-up again after it was answered.
+    if latest.response_id != newest_response_id:
+        return None
+
+    answered = db.get(Response, latest.response_id)
+    answered_question = db.get(Question, answered.question_id) if answered else None
+    if answered_question is None:
+        return None
+
+    follow_up = Question(
+        category=session.job_role,
+        topic=answered_question.topic,
+        difficulty=effective_difficulty(db, session),
+        interview_type=session.interview_type,
+        question_text=text,
+        expected_concepts=[],
+        evaluation_rubric={},
+        session_id=session.session_id,
+    )
+    db.add(follow_up)
+    db.flush()
+    return follow_up
+
+
+def next_question(
+    db: Session, session: InterviewSession, asked_question_ids: list[int]
+) -> Question | None:
+    follow_up = _follow_up_question(db, session)
+    if follow_up is not None:
+        return follow_up
+    return select_next_question(
+        db,
+        session,
+        asked_question_ids,
+        difficulty=effective_difficulty(db, session),
+    )

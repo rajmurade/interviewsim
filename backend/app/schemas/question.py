@@ -3,6 +3,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+
 # Public question shape: expected_concepts and evaluation_rubric stay server-side.
 class QuestionPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -32,4 +33,3 @@ class ResponseRead(BaseModel):
 
 class ResponseSubmitResult(BaseModel):
     response_id: int
-    next_question: QuestionPublic | None

@@ -41,6 +41,26 @@ def test_current_question_never_exposes_rubric(client):
     assert "evaluation_rubric" not in body
 
 
+def test_submit_returns_only_response_id(client):
+    session_id = _started_session(client)
+    current = _current(client, session_id)
+
+    body = _answer(client, session_id, current["question_id"])
+
+    assert set(body) == {"response_id"}
+
+
+def test_current_question_advances_without_evaluation(client):
+    session_id = _started_session(client)
+    first = _current(client, session_id)
+    _answer(client, session_id, first["question_id"])
+
+    second = _current(client, session_id)
+
+    assert second["question_id"] != first["question_id"]
+    assert second["question_text"] != first["question_text"]
+
+
 def test_submitting_wrong_question_returns_409(client):
     session_id = _started_session(client)
     current = _current(client, session_id)
@@ -79,7 +99,8 @@ def test_questions_are_never_repeated_in_a_session(client):
 
     for _ in range(3):
         seen.append(current["question_id"])
-        current = _answer(client, session_id, current["question_id"])["next_question"]
+        _answer(client, session_id, current["question_id"])
+        current = _current(client, session_id)
 
     assert len(seen) == len(set(seen))
     assert current is not None
@@ -102,12 +123,14 @@ def test_exhausted_bank_completes_session_early(client):
     current = _current(client, session_id)
 
     for index in range(5):
-        result = _answer(client, session_id, current["question_id"], f"Answer {index + 1}.")
-        current = result["next_question"]
+        _answer(client, session_id, current["question_id"], f"Answer {index + 1}.")
+        if index < 4:
+            current = _current(client, session_id)
 
-    assert current is None
+    assert client.get(f"/api/interviews/{session_id}/current-question").status_code == 404
     session = client.get(f"/api/interviews/{session_id}").json()
     assert session["status"] == "completed"
+    assert session["completed_at"] is not None
 
 
 def test_full_budget_completes_session(client):
@@ -117,17 +140,16 @@ def test_full_budget_completes_session(client):
 
     for index in range(8):
         seen.append(current["question_id"])
-        result = _answer(client, session_id, current["question_id"], f"Answer {index + 1}.")
-        current = result["next_question"]
+        _answer(client, session_id, current["question_id"], f"Answer {index + 1}.")
         if index < 7:
-            assert current is not None
+            current = _current(client, session_id)
 
     assert len(set(seen)) == 8
-    assert current is None
 
     session = client.get(f"/api/interviews/{session_id}").json()
     assert session["status"] == "completed"
     assert session["completed_at"] is not None
+    assert client.get(f"/api/interviews/{session_id}/current-question").status_code == 409
 
     transcript = client.get(f"/api/interviews/{session_id}/responses")
     assert transcript.status_code == 200

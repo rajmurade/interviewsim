@@ -3,10 +3,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.interviews import get_session_or_404, require_in_progress
-from app.api.questions import asked_question_ids
 from app.database.db import get_db
 from app.database.models import Question, Response, utcnow
-from app.engine.question_engine import QUESTION_BUDGETS, select_next_question
+from app.engine.question_engine import QUESTION_BUDGETS
 from app.schemas.question import ResponseRead, ResponseSubmit, ResponseSubmitResult
 
 router = APIRouter(prefix="/api/interviews", tags=["responses"])
@@ -44,23 +43,13 @@ def submit_response(
         .select_from(Response)
         .where(Response.session_id == session_id)
     )
+    # Selection happens on the next current-question call, not here.
+    interview.current_question_id = None
     if answered >= QUESTION_BUDGETS[interview.duration]:
         _complete(interview)
-        db.commit()
-        return ResponseSubmitResult(response_id=answer.response_id, next_question=None)
-
-    next_question = select_next_question(
-        db, interview, asked_question_ids(db, interview)
-    )
-    if next_question is None:
-        _complete(interview)
-    else:
-        interview.current_question_id = next_question.question_id
     db.commit()
 
-    if next_question is not None:
-        db.refresh(next_question)
-    return ResponseSubmitResult(response_id=answer.response_id, next_question=next_question)
+    return ResponseSubmitResult(response_id=answer.response_id)
 
 
 @router.get("/{session_id}/responses", response_model=list[ResponseRead])

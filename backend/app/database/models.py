@@ -58,6 +58,10 @@ class Question(Base):
     question_text: Mapped[str] = mapped_column(Text, nullable=False)
     expected_concepts: Mapped[list] = mapped_column(JSON, nullable=False)
     evaluation_rubric: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # Null means a bank question; set means generated for that one session only.
+    session_id: Mapped[int | None] = mapped_column(
+        ForeignKey("interview_sessions.session_id"), nullable=True
+    )
 
 
 class Response(Base):

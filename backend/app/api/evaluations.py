@@ -3,7 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
-from app.database.models import Evaluation, InterviewSession, Question, Response
+from app.database.models import Evaluation, InterviewSession, Question, Response, utcnow
+from app.engine import adaptive_engine
 from app.engine.evaluation_engine import EvaluationError, evaluate_answer
 from app.schemas.evaluation import EvaluationRead
 from app.services.llm_service import LLMClient, LLMError, get_llm
@@ -63,6 +64,13 @@ def evaluate_response(
     db.add(evaluation)
     db.commit()
     db.refresh(evaluation)
+
+    # The response body stays EvaluationRead; refetch the session to see completion.
+    if adaptive_engine.should_end(evaluation):
+        interview.status = "completed"
+        interview.completed_at = utcnow()
+        interview.current_question_id = None
+        db.commit()
     return evaluation
 
 
