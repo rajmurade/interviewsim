@@ -127,7 +127,9 @@ def test_exhausted_bank_completes_session_early(client):
         if index < 4:
             current = _current(client, session_id)
 
-    assert client.get(f"/api/interviews/{session_id}/current-question").status_code == 404
+    exhausted = client.get(f"/api/interviews/{session_id}/current-question")
+    assert exhausted.status_code == 409
+    assert exhausted.json()["detail"] == "Session completed: no questions left for this session"
     session = client.get(f"/api/interviews/{session_id}").json()
     assert session["status"] == "completed"
     assert session["completed_at"] is not None

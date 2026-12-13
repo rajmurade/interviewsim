@@ -46,6 +46,16 @@ curl http://localhost:8000/health
 
 Interactive API docs: `http://localhost:8000/docs`.
 
+### Interview loop (client contract)
+
+1. `POST /api/interviews/{id}/responses` stores the answer and returns only `{"response_id": N}` (no `next_question` field).
+2. `POST /api/responses/{response_id}/evaluate` stores the evaluation. Returns 503 until `LLM_API_KEY` and `LLM_MODEL` are set.
+3. `GET /api/interviews/{id}/current-question` returns the next question and applies follow-up and adaptive rules.
+
+Evaluate before asking for the next question. If the client advances first, the answer has no evaluation, so no follow-up is offered and the bank moves on.
+
+`GET /api/interviews/{id}/report` returns the aggregated report in any session status (`created`, `in_progress`, `completed`); it returns 404 only for an unknown session.
+
 ## Frontend
 
 In a second terminal:

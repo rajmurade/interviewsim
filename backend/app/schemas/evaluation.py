@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 UnderstandingLevel = Literal["weak", "partial", "good", "strong"]
 NextAction = Literal["follow_up", "harder", "easier", "clarify", "next_topic", "end"]
@@ -22,8 +22,8 @@ class EvaluationOutput(BaseModel):
     incorrect_claims: list[str]
     understanding_level: UnderstandingLevel
     next_action: NextAction
-    follow_up_question: str | None
-    feedback: str
+    follow_up_question: Annotated[str, StringConstraints(max_length=500)] | None
+    feedback: Annotated[str, StringConstraints(max_length=2000)]
 
 
 class EvaluationRead(BaseModel):

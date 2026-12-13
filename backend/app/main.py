@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from app.api.evaluations import router as evaluations_router
 from app.api.interviews import router as interviews_router
 from app.api.questions import router as questions_router
+from app.api.reports import router as reports_router
 from app.api.responses import router as responses_router
 from app.core.config import settings
 from app.database import models  # noqa: F401  (registers tables on Base.metadata)
@@ -38,6 +39,7 @@ app.include_router(interviews_router)
 app.include_router(questions_router)
 app.include_router(responses_router)
 app.include_router(evaluations_router)
+app.include_router(reports_router)
 
 
 @app.get("/health")

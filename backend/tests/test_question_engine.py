@@ -108,3 +108,45 @@ def test_technical_session_is_unaffected_by_general_rows(db_session):
     assert len(questions) == 8
     assert all(question.interview_type == "technical" for question in questions)
     assert all(question.category == "python" for question in questions)
+
+
+def test_preferred_topic_wins_at_the_same_difficulty(db_session):
+    seed_questions(db_session)
+    question = select_next_question(
+        db_session, _session("python", "easy"), [], preferred_topics={"oop"}
+    )
+
+    assert question.topic == "oop"
+    assert question.difficulty == "easy"
+
+
+def test_difficulty_still_dominates_topic_preference(db_session):
+    seed_questions(db_session)
+    easy_oop = db_session.scalars(
+        select(Question).where(
+            Question.category == "python",
+            Question.topic == "oop",
+            Question.difficulty == "easy",
+            Question.session_id.is_(None),
+        )
+    ).one()
+
+    question = select_next_question(
+        db_session,
+        _session("python", "easy"),
+        [easy_oop.question_id],
+        preferred_topics={"oop"},
+    )
+
+    assert question.difficulty == "easy"
+    assert question.topic != "oop"
+
+
+def test_no_preferred_topics_keeps_the_existing_order(db_session):
+    seed_questions(db_session)
+    baseline = select_next_question(db_session, _session("python", "easy"), [])
+    empty_preference = select_next_question(
+        db_session, _session("python", "easy"), [], preferred_topics=set()
+    )
+
+    assert baseline.question_id == empty_preference.question_id

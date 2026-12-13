@@ -31,11 +31,15 @@ def current_question(session_id: int, db: Session = Depends(get_db)):
             db, interview, asked_question_ids(db, interview)
         )
         if question is None:
-            # Bank exhausted before the budget: same early completion as the old loop.
+            # Bank exhausted before the budget: complete and tell the client the session is done.
             interview.status = "completed"
             interview.completed_at = utcnow()
+            interview.current_question_id = None
             db.commit()
-            raise HTTPException(status_code=404, detail="No questions left for this session")
+            raise HTTPException(
+                status_code=409,
+                detail="Session completed: no questions left for this session",
+            )
         interview.current_question_id = question.question_id
         db.commit()
         db.refresh(question)

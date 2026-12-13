@@ -14,6 +14,7 @@ SCORE_COLUMNS = (
 )
 FIXED_DIFFICULTIES = {"easy", "medium", "hard"}
 FOLLOW_UP_ACTIONS = {"follow_up", "clarify"}
+WEAK_TOPIC_THRESHOLD = 6.0
 
 
 def _mean_score(evaluation: Evaluation) -> float:
@@ -47,6 +48,14 @@ def topic_profile(db: Session, session: InterviewSession) -> dict[str, dict]:
     return {
         topic: {"count": len(scores), "avg": sum(scores) / len(scores)}
         for topic, scores in scores_by_topic.items()
+    }
+
+
+def weak_topics(db: Session, session: InterviewSession) -> set[str]:
+    return {
+        topic
+        for topic, stats in topic_profile(db, session).items()
+        if stats["avg"] < WEAK_TOPIC_THRESHOLD
     }
 
 
@@ -128,4 +137,5 @@ def next_question(
         session,
         asked_question_ids,
         difficulty=effective_difficulty(db, session),
+        preferred_topics=weak_topics(db, session),
     )

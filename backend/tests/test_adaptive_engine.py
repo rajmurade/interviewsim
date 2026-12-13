@@ -165,3 +165,33 @@ def test_next_question_generates_a_follow_up_for_the_session(db_session):
     assert follow_up.expected_concepts == []
     assert follow_up.evaluation_rubric == {}
     assert follow_up.topic == question.topic
+
+
+def test_adaptive_prefers_a_weak_topic_at_the_same_difficulty(db_session):
+    seed_questions(db_session)
+    session = _session(db_session)
+    weak = db_session.scalars(
+        select(Question).where(
+            Question.category == "python",
+            Question.topic == "data_structures",
+            Question.difficulty == "medium",
+            Question.session_id.is_(None),
+        )
+    ).first()
+    strong = db_session.scalars(
+        select(Question).where(
+            Question.category == "python",
+            Question.topic == "fundamentals",
+            Question.difficulty == "medium",
+            Question.session_id.is_(None),
+        )
+    ).one()
+    _evaluate(db_session, session, weak, 4)
+    _evaluate(db_session, session, strong, 9)
+
+    question = next_question(
+        db_session, session, [weak.question_id, strong.question_id]
+    )
+
+    assert question.topic == "data_structures"
+    assert question.difficulty == "medium"

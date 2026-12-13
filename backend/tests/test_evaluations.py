@@ -343,3 +343,34 @@ def test_next_action_end_completes_the_session(client):
     assert session["status"] == "completed"
     assert session["completed_at"] is not None
     assert client.get(f"/api/interviews/{session_id}/current-question").status_code == 409
+
+
+def test_end_does_not_overwrite_completed_at(client):
+    fake = FakeLLM({**VALID_OUTPUT, "next_action": "end"})
+    _use(fake)
+    session_id = _started_session(client)
+    current = _current(client, session_id)
+    submitted = client.post(
+        f"/api/interviews/{session_id}/responses",
+        json={"question_id": current["question_id"], "response_text": "An answer."},
+    ).json()
+    assert client.post(f"/api/interviews/{session_id}/end").status_code == 200
+    completed_at = client.get(f"/api/interviews/{session_id}").json()["completed_at"]
+
+    assert client.post(f"/api/responses/{submitted['response_id']}/evaluate").status_code == 201
+
+    assert client.get(f"/api/interviews/{session_id}").json()["completed_at"] == completed_at
+
+
+def test_over_long_model_output_fails_validation(client):
+    long_feedback = {**VALID_OUTPUT, "feedback": "x" * 2001}
+    long_follow_up = {**VALID_OUTPUT, "follow_up_question": "x" * 501}
+    fake = FakeLLM(long_feedback, long_follow_up)
+    _use(fake)
+    response_id = _answered_response(client)
+
+    response = client.post(f"/api/responses/{response_id}/evaluate")
+
+    assert response.status_code == 502
+    assert fake.calls == 2
+    assert client.get(f"/api/responses/{response_id}/evaluation").status_code == 404

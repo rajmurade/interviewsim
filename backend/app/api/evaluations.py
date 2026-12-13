@@ -67,8 +67,9 @@ def evaluate_response(
 
     # The response body stays EvaluationRead; refetch the session to see completion.
     if adaptive_engine.should_end(evaluation):
-        interview.status = "completed"
-        interview.completed_at = utcnow()
+        if interview.status != "completed":
+            interview.status = "completed"
+            interview.completed_at = utcnow()
         interview.current_question_id = None
         db.commit()
     return evaluation

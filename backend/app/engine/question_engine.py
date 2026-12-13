@@ -68,9 +68,11 @@ def select_next_question(
     session: InterviewSession,
     asked_question_ids: Sequence[int],
     difficulty: str | None = None,
+    preferred_topics: set[str] | None = None,
 ) -> Question | None:
     """Deterministic pick for the session's role; None once the role's bank is exhausted."""
     target = difficulty or DIFFICULTY_MAP[session.difficulty]
+    preferred = preferred_topics or set()
     asked = set(asked_question_ids)
     questions = db.scalars(
         select(Question)
@@ -89,6 +91,7 @@ def select_next_question(
     candidates.sort(
         key=lambda question: (
             *_difficulty_rank_key(question.difficulty, target),
+            0 if question.topic in preferred else 1,
             question.question_id,
         )
     )
