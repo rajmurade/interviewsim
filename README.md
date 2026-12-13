@@ -1,0 +1,63 @@
+# InterviewSim
+
+AI interview-simulation app. Milestone 1 (foundation): React + TypeScript frontend, FastAPI backend, and a `/health` check connecting them.
+
+## Prerequisites
+
+- Node.js 20+ and npm
+- Python 3.12+ (tested on 3.14)
+
+## Environment
+
+Copy the example env file and fill in values:
+
+```bash
+cp .env.example .env
+```
+
+| Key | Purpose |
+|---|---|
+| `APP_NAME` | Backend app title |
+| `FRONTEND_ORIGIN` | Allowed CORS origin (default `http://localhost:5173`) |
+| `DATABASE_URL` | Postgres placeholder only; nothing connects yet |
+| `LLM_API_KEY` | Server-side LLM key placeholder; never expose to the frontend |
+
+Optional frontend override: `VITE_API_URL` (defaults to `http://localhost:8000`).
+
+## Backend
+
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Runs at `http://localhost:8000`. Check it:
+
+```bash
+curl http://localhost:8000/health
+# {"status":"ok"}
+```
+
+Interactive API docs: `http://localhost:8000/docs`.
+
+## Frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`; the page shows `Backend: ok` when the backend is reachable, `Backend: unreachable` if it is not.
+
+Build for production:
+
+```bash
+npm run build
+```
