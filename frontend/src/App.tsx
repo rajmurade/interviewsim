@@ -1,22 +1,57 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { Home } from './pages/Home'
+import { InterviewReport } from './pages/InterviewReport'
+import { InterviewSetup } from './pages/InterviewSetup'
+import { LiveInterview } from './pages/LiveInterview'
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
-
-function App() {
-  const [status, setStatus] = useState<'checking' | 'ok' | 'unreachable'>('checking')
-
-  useEffect(() => {
-    fetch(`${API_URL}/health`)
-      .then((res) => res.json())
-      .then((data) => setStatus(data.status === 'ok' ? 'ok' : 'unreachable'))
-      .catch(() => setStatus('unreachable'))
-  }, [])
+function Shell() {
+  const location = useLocation()
+  const onHome = location.pathname === '/'
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100">
-      <p className="text-2xl font-medium">Backend: {status}</p>
-    </main>
+    <div className="flex min-h-screen flex-col bg-ink text-paper">
+      <header className="border-b border-line">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
+          <Link
+            to="/"
+            className="text-sm font-semibold tracking-tight text-paper transition-colors duration-150 hover:text-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            InterviewSim
+          </Link>
+          {onHome ? (
+            <Link
+              to="/setup"
+              className="inline-flex min-h-9 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            >
+              Start interview
+            </Link>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="flex-1">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/setup" element={<InterviewSetup />} />
+          <Route path="/interview/:sessionId" element={<LiveInterview />} />
+          <Route path="/report/:sessionId" element={<InterviewReport />} />
+          <Route path="*" element={<Home />} />
+        </Routes>
+      </div>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto w-full max-w-6xl px-6 py-6 text-xs text-muted">
+          Text-mode practice interviews. Practice feedback, not a hiring decision.
+        </div>
+      </footer>
+    </div>
   )
 }
 
-export default App
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Shell />
+    </BrowserRouter>
+  )
+}

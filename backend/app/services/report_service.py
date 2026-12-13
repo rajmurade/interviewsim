@@ -13,6 +13,7 @@ from app.database.models import Evaluation, InterviewSession, Question, Response
 from app.engine.question_engine import QUESTION_BUDGETS
 from app.schemas.report import (
     AnswerLevelRead,
+    AnswerScoresRead,
     CommunicationRead,
     OverallRead,
     ReportRead,
@@ -87,21 +88,27 @@ def build_report(
         else:
             recommended_practice.append(f"Revise {topic} with more practice questions.")
     remaining = planned - len(rows)
-    if remaining > 0:
+    if remaining > 0 and session.status != "completed":
         recommended_practice.append(
             f"Answer {remaining} more planned question(s) to complete the interview."
         )
+
+    if evaluations:
+        summary = (
+            f"You answered {len(rows)} of {planned} planned questions with an "
+            f"average of {total_score}/10 across {len(evaluations)} evaluated answers."
+        )
+    else:
+        summary = "No answers have been evaluated yet."
 
     return ReportRead(
         overall=OverallRead(
             total_score=total_score,
             questions_answered=len(rows),
+            questions_evaluated=len(evaluations),
             questions_planned=planned,
             completed=session.status == "completed",
-            summary=(
-                f"You answered {len(rows)} of {planned} planned questions with an "
-                f"average of {total_score}/10 across {len(evaluations)} evaluated answers."
-            ),
+            summary=summary,
         ),
         technical=TechnicalRead(
             correctness=_mean([e.correctness_score for e in evaluations]),
@@ -123,6 +130,18 @@ def build_report(
                     list(evaluation.missing_concepts) if evaluation is not None else []
                 ),
                 next_action=evaluation.next_action if evaluation is not None else None,
+                scores=(
+                    AnswerScoresRead(
+                        correctness=evaluation.correctness_score,
+                        understanding=evaluation.understanding_score,
+                        completeness=evaluation.completeness_score,
+                        reasoning=evaluation.reasoning_score,
+                        practical_application=evaluation.practical_application_score,
+                        communication=evaluation.communication_score,
+                    )
+                    if evaluation is not None
+                    else None
+                ),
             )
             for response, question, evaluation in rows
         ],

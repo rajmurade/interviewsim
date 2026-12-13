@@ -1,0 +1,56 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { InterviewReport } from '../pages/InterviewReport'
+import { jsonResponse } from '../test/http'
+import type { Report } from '../types/api'
+
+const API = 'http://localhost:8000'
+
+const ZERO_REPORT: Report = {
+  overall: {
+    total_score: 0,
+    questions_answered: 0,
+    questions_evaluated: 0,
+    questions_planned: 10,
+    completed: false,
+    summary: 'No answers have been evaluated yet.',
+  },
+  technical: { correctness: 0, conceptual_understanding: 0, problem_solving: 0 },
+  communication: { communication: 0 },
+  topic_analysis: { details: [], strong: [], needs_revision: [] },
+  answer_level: [],
+  recommended_practice: ['Answer 10 more planned question(s) to complete the interview.'],
+  disclaimer:
+    'This report is practice feedback based on this session only, not a prediction of hiring success.',
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('InterviewReport', () => {
+  it('renders the zero-evaluation state and the API disclaimer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/api/interviews/7/report`) {
+          return jsonResponse(ZERO_REPORT)
+        }
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    render(
+      <MemoryRouter initialEntries={['/report/7']}>
+        <Routes>
+          <Route path="/report/:sessionId" element={<InterviewReport />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const emptyStates = await screen.findAllByText('No answers evaluated yet.')
+    expect(emptyStates).toHaveLength(2)
+    expect(screen.getByText(ZERO_REPORT.disclaimer)).toBeInTheDocument()
+  })
+})

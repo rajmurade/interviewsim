@@ -1,0 +1,429 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Button } from '../components/UI/Button'
+import { ProgressBar } from '../components/UI/ProgressBar'
+import { ScoreBadge } from '../components/UI/ScoreBadge'
+import {
+  ApiError,
+  evaluateResponse,
+  getCurrentQuestion,
+  getReport,
+  getSession,
+  startSession,
+  submitResponse,
+} from '../services/api'
+import { useInterviewStore } from '../stores/interviewStore'
+import type { InterviewSession } from '../types/api'
+
+const DURATION_BUDGETS: Record<number, number> = { 10: 5, 20: 8, 30: 10, 45: 15 }
+
+const TYPE_LABELS: Record<string, string> = {
+  technical: 'Technical interview',
+  hr: 'HR interview',
+  behavioural: 'Behavioural interview',
+  coding: 'Coding interview',
+  mixed: 'Mixed interview',
+}
+
+const DIFFICULTY_LABELS: Record<string, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+  adaptive: 'Adaptive',
+}
+
+function parseUtc(value: string): number {
+  const hasZone = /[zZ]|[+-]\d\d:\d\d$/.test(value)
+  return Date.parse(hasZone ? value : `${value}Z`)
+}
+
+function formatTimer(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
+export function LiveInterview() {
+  const { sessionId } = useParams<{ sessionId: string }>()
+  const id = Number(sessionId)
+  const validId = Number.isInteger(id) && id > 0
+
+  const session = useInterviewStore((state) => state.session)
+  const currentQuestion = useInterviewStore((state) => state.currentQuestion)
+  const lastEvaluation = useInterviewStore((state) => state.lastEvaluation)
+  const evaluationUnavailable = useInterviewStore((state) => state.evaluationUnavailable)
+  const answeredCount = useInterviewStore((state) => state.answeredCount)
+  const pending = useInterviewStore((state) => state.pending)
+  const setSession = useInterviewStore((state) => state.setSession)
+  const setCurrentQuestion = useInterviewStore((state) => state.setCurrentQuestion)
+  const setLastEvaluation = useInterviewStore((state) => state.setLastEvaluation)
+  const setEvaluationUnavailable = useInterviewStore((state) => state.setEvaluationUnavailable)
+  const incrementAnswered = useInterviewStore((state) => state.incrementAnswered)
+  const setPending = useInterviewStore((state) => state.setPending)
+  const reset = useInterviewStore((state) => state.reset)
+
+  const [answer, setAnswer] = useState('')
+  const [completed, setCompleted] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [questionsPlanned, setQuestionsPlanned] = useState<number | null>(null)
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    reset()
+    setAnswer('')
+    setCompleted(false)
+    setLoadError(null)
+    setSubmitError(null)
+    setQuestionsPlanned(null)
+
+    async function load() {
+      if (!validId) {
+        setLoadError('This interview link is not valid.')
+        return
+      }
+      try {
+        let loaded: InterviewSession = await getSession(id)
+        if (loaded.status === 'created') {
+          loaded = await startSession(id)
+        }
+        if (!active) return
+        setSession(loaded)
+
+        if (loaded.status === 'completed') {
+          setCompleted(true)
+        } else {
+          try {
+            const question = await getCurrentQuestion(id)
+            if (active) setCurrentQuestion(question)
+          } catch (caught) {
+            if (
+              caught instanceof ApiError &&
+              (caught.status === 409 || caught.status === 404)
+            ) {
+              const fresh = await getSession(id)
+              if (active) {
+                setSession(fresh)
+                setCurrentQuestion(null)
+                setCompleted(true)
+              }
+            } else if (active) {
+              setLoadError(
+                caught instanceof ApiError ? caught.detail : 'Could not load the question.',
+              )
+            }
+          }
+        }
+
+        try {
+          const report = await getReport(id)
+          if (active) setQuestionsPlanned(report.overall.questions_planned)
+        } catch {
+          // The progress bar falls back to the duration budget.
+        }
+      } catch (caught) {
+        if (active) {
+          setLoadError(
+            caught instanceof ApiError ? caught.detail : 'Could not load the interview.',
+          )
+        }
+      }
+    }
+
+    void load()
+    return () => {
+      active = false
+    }
+  }, [
+    id,
+    validId,
+    reset,
+    setSession,
+    setCurrentQuestion,
+  ])
+
+  const startedAt = session?.started_at ? parseUtc(session.started_at) : null
+  useEffect(() => {
+    if (startedAt === null) return
+    const update = () => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)))
+    }
+    update()
+    const timer = setInterval(update, 1000)
+    return () => clearInterval(timer)
+  }, [startedAt])
+
+  const planned =
+    questionsPlanned ?? (session ? (DURATION_BUDGETS[session.duration] ?? 0) : 0)
+  const durationSeconds = (session?.duration ?? 0) * 60
+  const timeUp = durationSeconds > 0 && elapsedSeconds >= durationSeconds
+
+  async function handleSubmit() {
+    if (!session || !currentQuestion || pending || answer.trim().length === 0) return
+    setPending(true)
+    setSubmitError(null)
+    setLastEvaluation(null)
+    setEvaluationUnavailable(false)
+    try {
+      const submitted = await submitResponse(
+        session.session_id,
+        currentQuestion.question_id,
+        answer.trim(),
+      )
+      incrementAnswered()
+      setAnswer('')
+
+      try {
+        const evaluation = await evaluateResponse(submitted.response_id)
+        setLastEvaluation(evaluation)
+      } catch (caught) {
+        if (
+          caught instanceof ApiError &&
+          (caught.status === 502 || caught.status === 503)
+        ) {
+          setEvaluationUnavailable(true)
+        } else {
+          throw caught
+        }
+      }
+
+      try {
+        const next = await getCurrentQuestion(session.session_id)
+        setCurrentQuestion(next)
+      } catch (caught) {
+        if (
+          caught instanceof ApiError &&
+          (caught.status === 409 || caught.status === 404)
+        ) {
+          const fresh = await getSession(session.session_id)
+          setSession(fresh)
+          setCurrentQuestion(null)
+          setCompleted(true)
+        } else {
+          throw caught
+        }
+      }
+    } catch (caught) {
+      setSubmitError(
+        caught instanceof ApiError ? caught.detail : 'Could not submit the answer.',
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (loadError) {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-3xl flex-col justify-center px-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-paper">
+          This interview could not be loaded
+        </h1>
+        <p role="alert" className="mt-3 text-sm text-muted">
+          {loadError}
+        </p>
+        <div className="mt-8 flex gap-4">
+          <Link
+            to="/setup"
+            className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Back to setup
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center rounded-md border border-line px-5 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Home
+          </Link>
+        </div>
+      </main>
+    )
+  }
+
+  return (
+    <main className="mx-auto max-w-6xl px-6 pb-20 pt-10">
+      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
+        Live interview
+      </p>
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight text-paper sm:text-3xl">
+        {session ? TYPE_LABELS[session.interview_type] ?? session.interview_type : 'Interview'}
+      </h1>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <section
+          aria-label="Interviewer"
+          className="flex flex-col overflow-hidden rounded-md border border-line bg-panel"
+        >
+          <div className="flex aspect-[4/3] items-center justify-center border-b border-line bg-panel-strong">
+            <div className="flex h-24 w-24 items-center justify-center rounded-full border border-line text-3xl font-semibold text-amber">
+              A
+            </div>
+          </div>
+          <div className="p-5">
+            <p className="text-base font-semibold text-paper">Alex</p>
+            <p className="text-sm text-muted">Interviewer · {TYPE_LABELS[session?.interview_type ?? ''] ?? 'Interview'}</p>
+            <p className="mt-3 text-sm text-muted">
+              <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
+              {pending ? 'Listening' : 'Speaking'}
+            </p>
+          </div>
+          <div className="mt-auto space-y-4 border-t border-line p-5">
+            <div>
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm text-muted">Time</span>
+                <span className="font-mono text-sm tabular-nums text-paper">
+                  {formatTimer(elapsedSeconds)}
+                </span>
+              </div>
+              {timeUp ? (
+                <p className="mt-1 text-sm text-amber">Time is up</p>
+              ) : null}
+            </div>
+            <div>
+              <div className="mb-2 flex items-baseline justify-between">
+                <span className="text-sm text-muted">Progress</span>
+                <span className="text-sm tabular-nums text-paper">
+                  {answeredCount} / {planned || '—'}
+                </span>
+              </div>
+              <ProgressBar
+                value={answeredCount}
+                max={planned}
+                label="Interview progress"
+              />
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm text-muted">Session</span>
+              <span className="text-sm text-paper">
+                {DIFFICULTY_LABELS[session?.difficulty ?? ''] ?? session?.difficulty ?? '—'}
+                {' · '}
+                {session?.mode === 'voice' ? 'Text mode (voice arrives later)' : 'Text mode'}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="flex min-h-[32rem] flex-col rounded-md border border-line bg-panel p-6">
+          {completed ? (
+            <div className="flex flex-1 flex-col justify-center">
+              <h2 className="text-2xl font-semibold tracking-tight text-paper">
+                Interview complete
+              </h2>
+              <p className="mt-3 text-base text-muted">
+                You answered {answeredCount} of {planned || 'the planned'} questions.
+                The report turns those answers into topics to review.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-4">
+                <Link
+                  to={`/report/${id}`}
+                  className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                >
+                  View report
+                </Link>
+                <Link
+                  to="/setup"
+                  className="inline-flex min-h-11 items-center rounded-md border border-line px-5 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                >
+                  Start another
+                </Link>
+              </div>
+            </div>
+          ) : currentQuestion ? (
+            <>
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
+                  Question {answeredCount + 1}
+                </span>
+                <span className="text-xs text-muted">
+                  {currentQuestion.topic.replaceAll('_', ' ')} · {currentQuestion.difficulty}
+                </span>
+              </div>
+              <p
+                aria-live="polite"
+                className="mt-5 text-2xl font-medium leading-snug tracking-tight text-paper"
+              >
+                {currentQuestion.question_text}
+              </p>
+
+              <div className="mt-8">
+                <label htmlFor="answer" className="text-sm font-medium text-paper">
+                  Your answer
+                </label>
+                <textarea
+                  id="answer"
+                  value={answer}
+                  maxLength={4000}
+                  rows={6}
+                  disabled={pending}
+                  onChange={(event) => setAnswer(event.target.value)}
+                  onKeyDown={(event) => {
+                    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                      event.preventDefault()
+                      void handleSubmit()
+                    }
+                  }}
+                  className="mt-2 w-full resize-y rounded-md border border-line bg-ink p-3 text-sm leading-relaxed text-paper transition-colors duration-150 focus-visible:border-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:opacity-60"
+                  placeholder="Type your answer. Ctrl+Enter submits."
+                />
+                <div className="mt-2 flex items-center justify-between gap-4">
+                  <span className="text-xs text-muted">
+                    {answer.length > 3600 ? `${answer.length} / 4000` : 'Ctrl+Enter submits'}
+                  </span>
+                  <Button
+                    onClick={() => void handleSubmit()}
+                    disabled={pending || answer.trim().length === 0}
+                  >
+                    {pending ? 'Submitting…' : 'Submit answer'}
+                  </Button>
+                </div>
+                {submitError ? (
+                  <p role="alert" className="mt-3 text-sm text-amber">
+                    {submitError}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="mt-8 min-h-44 border-t border-line pt-5">
+                {evaluationUnavailable ? (
+                  <p className="text-sm text-muted">
+                    Evaluation unavailable — your answer is still saved.
+                  </p>
+                ) : lastEvaluation ? (
+                  <div>
+                    <p className="text-sm leading-relaxed text-paper">
+                      {lastEvaluation.feedback}
+                    </p>
+                    <div className="mt-4 grid gap-x-8 sm:grid-cols-2">
+                      <ScoreBadge label="Correctness" score={lastEvaluation.correctness_score} />
+                      <ScoreBadge label="Understanding" score={lastEvaluation.understanding_score} />
+                      <ScoreBadge label="Completeness" score={lastEvaluation.completeness_score} />
+                      <ScoreBadge label="Reasoning" score={lastEvaluation.reasoning_score} />
+                      <ScoreBadge
+                        label="Practical application"
+                        score={lastEvaluation.practical_application_score}
+                      />
+                      <ScoreBadge label="Communication" score={lastEvaluation.communication_score} />
+                    </div>
+                    {lastEvaluation.missing_concepts.length > 0 ? (
+                      <p className="mt-3 text-sm text-muted">
+                        Missing concepts: {lastEvaluation.missing_concepts.join(', ')}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted">
+                    Feedback for the previous answer will appear here.
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-1 items-center justify-center">
+              <p className="text-sm text-muted">Loading the next question…</p>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}

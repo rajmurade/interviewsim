@@ -87,8 +87,10 @@ def test_report_for_created_session_with_no_answers(client):
     body = response.json()
     assert body["overall"]["total_score"] == 0.0
     assert body["overall"]["questions_answered"] == 0
+    assert body["overall"]["questions_evaluated"] == 0
     assert body["overall"]["questions_planned"] == 8
     assert body["overall"]["completed"] is False
+    assert body["overall"]["summary"] == "No answers have been evaluated yet."
     assert body["technical"] == {
         "correctness": 0.0,
         "conceptual_understanding": 0.0,
@@ -116,8 +118,10 @@ def test_report_with_unevaluated_answer_uses_zeros(client):
     body = client.get(f"/api/interviews/{session_id}/report").json()
 
     assert body["overall"]["questions_answered"] == 1
+    assert body["overall"]["questions_evaluated"] == 0
     assert body["overall"]["completed"] is False
     assert body["overall"]["total_score"] == 0.0
+    assert body["overall"]["summary"] == "No answers have been evaluated yet."
     assert body["answer_level"] == [
         {
             "question_text": current["question_text"],
@@ -125,6 +129,7 @@ def test_report_with_unevaluated_answer_uses_zeros(client):
             "feedback": None,
             "missing_concepts": [],
             "next_action": None,
+            "scores": None,
         }
     ]
     assert body["technical"]["correctness"] == 0.0
@@ -168,6 +173,7 @@ def test_completed_report_aggregates_scores_and_topics(client, db_session):
 
     assert body["overall"]["total_score"] == 6.5
     assert body["overall"]["questions_answered"] == 2
+    assert body["overall"]["questions_evaluated"] == 2
     assert body["overall"]["completed"] is True
     assert body["technical"] == {
         "correctness": 6.5,
@@ -193,11 +199,20 @@ def test_completed_report_aggregates_scores_and_topics(client, db_session):
         "polymorphism",
         "inheritance",
     ]
+    assert body["answer_level"][0]["scores"] == {
+        "correctness": 9,
+        "understanding": 9,
+        "completeness": 9,
+        "reasoning": 9,
+        "practical_application": 9,
+        "communication": 9,
+    }
+    assert body["answer_level"][1]["scores"]["correctness"] == 4
     assert any(
         "oop" in line and "inheritance" in line
         for line in body["recommended_practice"]
     )
-    assert any("6 more planned" in line for line in body["recommended_practice"])
+    assert not any("more planned" in line for line in body["recommended_practice"])
 
 
 def test_report_for_unknown_session_returns_404(client):
@@ -223,4 +238,6 @@ def test_report_works_after_next_action_end(client):
     body = response.json()
     assert body["overall"]["completed"] is True
     assert body["overall"]["total_score"] == 8.0
+    assert body["overall"]["questions_evaluated"] == 1
     assert body["answer_level"][0]["next_action"] == "end"
+    assert not any("more planned" in line for line in body["recommended_practice"])
