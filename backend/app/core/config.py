@@ -10,7 +10,8 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "InterviewSim"
     FRONTEND_ORIGIN: str = "http://localhost:5173"
-    DATABASE_URL: str = "postgresql+psycopg://user:password@localhost:5432/interviewsim"
+    # SQLite by default; point this at a Postgres URL to deploy, no code changes needed.
+    DATABASE_URL: str = "sqlite:///./interviewsim.db"
     LLM_API_KEY: str = ""
 
 
