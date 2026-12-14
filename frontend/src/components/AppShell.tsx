@@ -79,6 +79,13 @@ const logoutIcon = (
   </svg>
 )
 
+const loginIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={iconClass} aria-hidden="true">
+    <path d="M10 4.5h7.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H10" strokeLinecap="round" />
+    <path d="M6.5 8.5 3 12l3.5 3.5M3 12h11" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
 function isActive(item: NavItem, pathname: string): boolean {
   return item.match.some((path) => pathname === path || pathname.startsWith(`${path}/`))
 }
@@ -133,18 +140,28 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="mt-auto border-t border-line pt-3">
           {user ? (
-            <p className="truncate px-3 pb-2 text-xs text-muted" title={user.name}>
-              {user.name}
-            </p>
-          ) : null}
-          <button
-            type="button"
-            onClick={signOut}
-            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:bg-white/5 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-          >
-            {logoutIcon}
-            Logout
-          </button>
+            <>
+              <p className="truncate px-3 pb-2 text-xs text-muted" title={user.name}>
+                {user.name}
+              </p>
+              <button
+                type="button"
+                onClick={signOut}
+                className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:bg-white/5 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              >
+                {logoutIcon}
+                Logout
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:bg-white/5 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            >
+              {loginIcon}
+              Sign In
+            </Link>
+          )}
         </div>
       </aside>
 
@@ -160,15 +177,26 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label="Main (compact)" className="flex flex-1 items-center justify-center gap-1 overflow-x-auto">
           {navLinks(true)}
         </nav>
-        <button
-          type="button"
-          onClick={signOut}
-          aria-label="Logout"
-          title="Logout"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors duration-150 hover:bg-white/5 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-        >
-          {logoutIcon}
-        </button>
+        {user ? (
+          <button
+            type="button"
+            onClick={signOut}
+            aria-label="Logout"
+            title="Logout"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors duration-150 hover:bg-white/5 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            {logoutIcon}
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            aria-label="Sign In"
+            title="Sign In"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors duration-150 hover:bg-white/5 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            {loginIcon}
+          </Link>
+        )}
       </div>
 
       <div className="px-4 pb-16 pt-24 sm:px-6 lg:pl-[17rem] lg:pr-8 lg:pt-8">

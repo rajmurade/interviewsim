@@ -1,43 +1,41 @@
 import type { ReactNode } from 'react'
 import { Card } from './Card'
 
+export type StatTone = 'paper' | 'teal' | 'success' | 'danger' | 'muted'
+
+const TONES: Record<StatTone, string> = {
+  paper: 'text-paper',
+  teal: 'text-teal',
+  success: 'text-success',
+  danger: 'text-danger',
+  muted: 'text-muted',
+}
+
 interface StatCardProps {
   label: string
   value: string
-  /** Percent change; sign decides green or red. */
-  delta?: number
-  deltaLabel?: string
+  /** Colours the value; missing data should use "muted". */
+  tone?: StatTone
   icon?: ReactNode
 }
 
-export function StatCard({
-  label,
-  value,
-  delta,
-  deltaLabel = 'vs last week',
-  icon,
-}: StatCardProps) {
-  const positive = (delta ?? 0) >= 0
-
+export function StatCard({ label, value, tone = 'paper', icon }: StatCardProps) {
   return (
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{label}</p>
+        <p className="text-sm text-muted">{label}</p>
         {icon ? (
-          <span className="text-muted" aria-hidden="true">
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber/10 text-amber"
+          >
             {icon}
           </span>
         ) : null}
       </div>
-      <p className="mt-3 text-2xl font-semibold tracking-tight text-paper">{value}</p>
-      {delta !== undefined ? (
-        <p
-          className={`mt-1 text-xs font-semibold ${positive ? 'text-success' : 'text-danger'}`}
-        >
-          {positive ? '+' : ''}
-          {delta}% <span className="font-normal text-muted">{deltaLabel}</span>
-        </p>
-      ) : null}
+      <p className={`mt-4 text-3xl font-semibold tabular-nums tracking-tight ${TONES[tone]}`}>
+        {value}
+      </p>
     </Card>
   )
 }

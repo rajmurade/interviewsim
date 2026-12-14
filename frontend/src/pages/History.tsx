@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { SessionRow } from '../components/SessionRow'
 import { Button } from '../components/UI/Button'
 import { ProgressBar } from '../components/UI/ProgressBar'
 import { SkeletonStatus } from '../components/UI/Skeleton'
-import { ApiError, getMyPerformance, getPerformance } from '../services/api'
+import { ApiError, getMyPerformance, getPerformance, listSessions } from '../services/api'
 import { useAuthStore } from '../stores/authStore'
-import type { Performance, PerformanceSession } from '../types/api'
+import { formatDate, levelLabel, roleLabel, topicLabel } from '../lib/format'
+import { toPercent } from '../lib/score'
+import type { InterviewSession, Performance, PerformanceSession } from '../types/api'
 
 const TYPE_LABELS: Record<string, string> = {
   technical: 'Technical interview',
@@ -23,12 +26,6 @@ const DIFFICULTY_LABELS: Record<string, string> = {
   adaptive: 'Adaptive',
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  created: 'Not started',
-  in_progress: 'In progress',
-  completed: 'Completed',
-}
-
 type HistoryFilter = 'all' | 'completed' | 'in_progress'
 
 const FILTERS: { value: HistoryFilter; label: string }[] = [
@@ -36,18 +33,6 @@ const FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: 'completed', label: 'Completed' },
   { value: 'in_progress', label: 'In progress' },
 ]
-
-function formatDate(value: string | null): string {
-  if (!value) return '—'
-  const hasZone = /[zZ]|[+-]\d\d:\d\d$/.test(value)
-  const date = new Date(hasZone ? value : `${value}Z`)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
 
 function typeLabel(value: string): string {
   return TYPE_LABELS[value] ?? value
@@ -57,49 +42,36 @@ function difficultyLabel(value: string): string {
   return DIFFICULTY_LABELS[value] ?? value
 }
 
-function statusLabel(value: string): string {
-  return STATUS_LABELS[value] ?? value
-}
-
-const TOPIC_LABELS: Record<string, string> = {
-  oop: 'OOP',
-  apis: 'APIs',
-}
-
-function topicLabel(value: string): string {
-  const known = TOPIC_LABELS[value]
-  if (known) return known
-  const spaced = value.replaceAll('_', ' ')
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
-}
-
 function average(value: number | null): string {
   return value === null ? '—' : value.toFixed(1)
 }
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-line bg-panel p-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-        {label}
+    <div className="rounded-xl border border-line bg-panel p-5">
+      <p className="text-xs uppercase tracking-[0.16em] text-muted">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-paper">
+        {value}
       </p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-paper">{value}</p>
     </div>
   )
 }
 
-function sessionMeta(session: PerformanceSession): string {
+function rowMeta(session: PerformanceSession, extra: InterviewSession | undefined): string {
   return [
+    extra ? levelLabel(extra.experience_level) : difficultyLabel(session.difficulty),
+    extra ? `${extra.duration} min` : null,
     formatDate(session.date),
-    statusLabel(session.status),
-    `${session.answered} / ${session.planned} answered`,
-  ].join(' · ')
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function History() {
   const token = useAuthStore((state) => state.token)
   const [filter, setFilter] = useState<HistoryFilter>('all')
   const [showAll, setShowAll] = useState(false)
+  const [sessions, setSessions] = useState<InterviewSession[]>([])
   const [state, setState] = useState<{
     token: string | null
     data: Performance | null
@@ -119,6 +91,13 @@ export function History() {
         const authRequired = caught instanceof ApiError && caught.status === 401
         setState({ token, data: null, error: !authRequired, authRequired })
       })
+    listSessions()
+      .then((rows) => {
+        if (active) setSessions(rows)
+      })
+      .catch(() => {
+        // Row titles fall back to the interview type when the list is unavailable.
+      })
     return () => {
       active = false
     }
@@ -131,35 +110,44 @@ export function History() {
   const loadError = current.error
   const authRequired = current.authRequired
 
+  const byId = new Map(sessions.map((session) => [session.session_id, session]))
   const weakTopics =
     data?.topics.filter((topic) => data.weak_topics.includes(topic.topic)) ?? []
   const filteredSessions =
     data?.sessions.filter((session) => filter === 'all' || session.status === filter) ?? []
+  // The aggregate already arrives newest first.
   const visibleSessions = showAll ? filteredSessions : filteredSessions.slice(0, 8)
 
   return (
-    <main className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-20">
+    <main className="pb-8">
       <OfflineBanner />
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
-        History
-      </p>
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
-        Your progress
-      </h1>
-      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-        {authRequired
-          ? 'Your account keeps your interviews and scores.'
-          : token
-            ? 'Your interviews and scores.'
-            : 'Every interview stored in this database. You are not signed in, so this is the shared local history. Sessions created before signing in are not linked to your account.'}
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
+            Your progress
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+            {authRequired
+              ? 'Your account keeps your interviews and scores.'
+              : token
+                ? 'Your interviews and scores.'
+                : 'Every interview stored in this database. You are not signed in, so this is the shared local history. Sessions created before signing in are not linked to your account.'}
+          </p>
+        </div>
+        <Link
+          to="/setup"
+          className="inline-flex min-h-11 items-center rounded-full bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+        >
+          New Interview
+        </Link>
+      </div>
 
       {authRequired ? (
-        <div className="mt-8 rounded-md border border-line bg-panel p-6">
+        <div className="mt-8 rounded-xl border border-line bg-panel p-6">
           <p className="text-sm text-muted">Sign in to see your interviews.</p>
           <Link
             to="/login?next=/history"
-            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             Sign in
           </Link>
@@ -183,13 +171,13 @@ export function History() {
           </div>
 
           {data.totals.sessions === 0 ? (
-            <div className="mt-10 rounded-md border border-line bg-panel p-6">
+            <div className="mt-10 rounded-xl border border-line bg-panel p-6">
               <p className="text-sm text-muted">
                 No interviews yet. Start one to see your progress.
               </p>
               <Link
                 to="/setup"
-                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
               >
                 Start interview
               </Link>
@@ -263,7 +251,7 @@ export function History() {
                         setFilter(option.value)
                         setShowAll(false)
                       }}
-                      className={`inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${
+                      className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${
                         filter === option.value
                           ? 'border-amber text-paper'
                           : 'border-line text-muted hover:border-muted hover:text-paper'
@@ -277,35 +265,28 @@ export function History() {
                   <p className="mt-4 text-sm text-muted">No interviews match this filter.</p>
                 ) : null}
                 <ul className="mt-4 divide-y divide-line">
-                  {visibleSessions.map((session) => (
-                    <li
-                      key={session.session_id}
-                      className="flex flex-wrap items-center justify-between gap-4 py-4"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-paper">
-                          {typeLabel(session.interview_type)} ·{' '}
-                          {difficultyLabel(session.difficulty)}
-                        </p>
-                        <p className="mt-1 text-xs text-muted">{sessionMeta(session)}</p>
-                        <p className="mt-1 text-xs text-muted">
-                          {session.average === null
-                            ? 'Not evaluated'
-                            : `${session.average.toFixed(1)}/10`}
-                        </p>
-                      </div>
-                      <Link
-                        to={
-                          session.status === 'completed'
-                            ? `/report/${session.session_id}`
-                            : `/interview/${session.session_id}`
-                        }
-                        className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                      >
-                        {session.status === 'completed' ? 'Report' : 'Continue'}
-                      </Link>
-                    </li>
-                  ))}
+                  {visibleSessions.map((session) => {
+                    const extra = byId.get(session.session_id)
+                    return (
+                      <li key={session.session_id}>
+                        <SessionRow
+                          title={
+                            extra ? roleLabel(extra.job_role) : typeLabel(session.interview_type)
+                          }
+                          meta={rowMeta(session, extra)}
+                          href={
+                            session.status === 'completed'
+                              ? `/report/${session.session_id}`
+                              : `/interview/${session.session_id}`
+                          }
+                          score={
+                            session.average === null ? null : toPercent(session.average)
+                          }
+                          status={session.status}
+                        />
+                      </li>
+                    )
+                  })}
                 </ul>
                 {filteredSessions.length > 8 ? (
                   <div className="mt-4">

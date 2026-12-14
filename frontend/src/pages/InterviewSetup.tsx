@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
+import { Card } from '../components/UI/Card'
 import { Field, selectClassName } from '../components/UI/Field'
 import { ApiError, createSession, startSession } from '../services/api'
 import {
@@ -157,14 +158,15 @@ export function InterviewSetup() {
         {summary}
       </p>
 
-      <section aria-labelledby="role-level-heading" className="mt-10 border-t border-line pt-8">
-        <h2
-          id="role-level-heading"
-          className="text-sm font-semibold uppercase tracking-[0.18em] text-muted"
-        >
-          Role and level
-        </h2>
-        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+      <Card className="mt-10 p-6 sm:p-8">
+        <section aria-labelledby="role-level-heading">
+          <h2
+            id="role-level-heading"
+            className="text-sm font-semibold uppercase tracking-[0.18em] text-muted"
+          >
+            Role and level
+          </h2>
+          <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <Field label="Job role" htmlFor="job-role">
             <select
               id="job-role"
@@ -340,6 +342,7 @@ export function InterviewSetup() {
           ) : null}
         </div>
       </div>
+      </Card>
     </main>
   )
 }

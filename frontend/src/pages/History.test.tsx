@@ -150,11 +150,15 @@ describe('History', () => {
     expect(bar.firstElementChild).toHaveStyle({ width: '80%' })
 
     expect(screen.getByText('Revise Sql: 2 answers averaging 4.0/10.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Report' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'New Interview' })).toHaveAttribute(
+      'href',
+      '/setup',
+    )
+    expect(screen.getByRole('link', { name: /HR interview/ })).toHaveAttribute(
       'href',
       '/report/1',
     )
-    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Technical interview/ })).toHaveAttribute(
       'href',
       '/interview/2',
     )
@@ -193,7 +197,8 @@ describe('History', () => {
     expect(within(tile('Overall average')).getByText('—')).toBeInTheDocument()
     expect(within(tile('Weakest topic')).getByText('—')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Not evaluated')).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: /interview/ })).toHaveLength(2)
+    expect(screen.queryByText(/^\d+%$/)).not.toBeInTheDocument()
   })
 
   it('caps the list at eight and filters by status', async () => {
@@ -210,7 +215,7 @@ describe('History', () => {
     renderHistory()
 
     expect(await screen.findByText('All interviews')).toBeInTheDocument()
-    const rows = () => screen.getAllByRole('link', { name: /^(Report|Continue)$/ })
+    const rows = () => screen.getAllByRole('link', { name: /Technical interview/ })
     expect(rows()).toHaveLength(8)
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }))

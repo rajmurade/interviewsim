@@ -153,8 +153,7 @@ describe('Login', () => {
     useAuthStore.getState().signIn('token-123', USER)
     renderApp('/settings')
 
-    const logOut = await screen.findByRole('button', { name: 'Log out' })
-    fireEvent.click(logOut)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
 
     expect(window.localStorage.getItem('interviewsim.token')).toBeNull()
     expect(window.localStorage.getItem('interviewsim.user')).toBeNull()

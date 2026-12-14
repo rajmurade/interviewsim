@@ -1,48 +1,50 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Card } from '../components/UI/Card'
-import { Chip } from '../components/UI/Chip'
-import { Donut } from '../components/UI/Donut'
 import { LineChart } from '../components/UI/LineChart'
-import { getMyPerformance } from '../services/api'
+import { ProgressBar } from '../components/UI/ProgressBar'
+import { getMyPerformance, getPerformance } from '../services/api'
 import { useAuthStore } from '../stores/authStore'
+import { formatShortDate, topicLabel } from '../lib/format'
 import { toPercent } from '../lib/score'
-import type { Performance } from '../types/api'
+import type { Performance as PerformanceData } from '../types/api'
+
+interface Loaded {
+  token: string | null
+  data: PerformanceData | null
+  error: boolean
+}
 
 export function Performance() {
   const token = useAuthStore((state) => state.token)
-  const [data, setData] = useState<Performance | null>(null)
-  const [error, setError] = useState(false)
+  const [state, setState] = useState<Loaded>({ token, data: null, error: false })
 
   useEffect(() => {
-    if (!token) return
     let active = true
-    getMyPerformance()
+    const load = token ? getMyPerformance() : getPerformance()
+    load
       .then((performance) => {
-        if (active) setData(performance)
+        if (active) setState({ token, data: performance, error: false })
       })
       .catch(() => {
-        if (active) setError(true)
+        if (active) setState({ token, data: null, error: true })
       })
     return () => {
       active = false
     }
   }, [token])
 
-  const scored = (data?.sessions ?? []).filter((session) => session.average !== null)
-  const points = scored.map((session) => toPercent(session.average ?? 0))
-  const overall =
-    data?.overall_average === null || data?.overall_average === undefined
-      ? null
-      : toPercent(data.overall_average)
-  const weak = new Set(data?.weak_topics ?? [])
+  const current = state.token === token ? state : { token, data: null, error: false }
+  const data = current.data
+
+  const evaluated = (data?.sessions ?? [])
+    .filter(
+      (session): session is typeof session & { average: number } => session.average !== null,
+    )
+    .reverse()
 
   return (
-    <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
-        Performance
-      </p>
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
+    <div className="pb-8">
+      <h1 className="text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
         Your performance
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
@@ -50,74 +52,67 @@ export function Performance() {
         practise next.
       </p>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[280px_1fr]">
-        <Card glow className="flex flex-col items-center justify-center gap-4 p-6">
-          <Donut
-            value={overall ?? 0}
-            label={overall === null ? 'No scores yet' : 'Overall average'}
-            tone="teal"
-          />
-          <p className="text-center text-sm text-muted">
-            {data
-              ? `${data.totals.evaluated} answers evaluated across ${data.totals.sessions} interviews.`
-              : 'Sign in and complete an interview to build your trend.'}
-          </p>
-        </Card>
-
-        <Card className="p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-muted">
-            Score trend
-          </h2>
-          {points.length > 1 ? (
-            <div className="mt-4">
-              <LineChart points={points} showLastTooltip label="Average score per interview" />
-            </div>
-          ) : (
-            <p className="mt-4 text-sm text-muted">
-              Two or more scored interviews will draw your trend here.
-            </p>
-          )}
-        </Card>
-      </div>
-
-      {error ? (
-        <p role="alert" className="mt-4 text-sm text-danger">
+      {current.error ? (
+        <p role="alert" className="mt-6 text-sm text-danger">
           Could not load your performance.
         </p>
       ) : null}
 
-      {data && data.topics.length > 0 ? (
-        <Card className="mt-6 p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-muted">
-            Topics
-          </h2>
-          <ul className="mt-4 flex flex-wrap gap-2">
+      <Card className="mt-8 p-6">
+        <h2 className="text-lg font-semibold tracking-tight text-paper">
+          Your Performance Trend
+        </h2>
+        {evaluated.length > 1 ? (
+          <div className="mt-4">
+            <LineChart
+              points={evaluated.map((session) => toPercent(session.average))}
+              labels={evaluated.map((session) => formatShortDate(session.date))}
+              showLastTooltip
+              label="Average score per interview"
+            />
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-muted">
+            Two evaluated interviews unlock your trend.
+          </p>
+        )}
+      </Card>
+
+      <Card className="mt-6 p-6">
+        <h2 className="text-lg font-semibold tracking-tight text-paper">Topic performance</h2>
+        {data && data.topics.length > 0 ? (
+          <ul className="mt-4 space-y-5">
             {data.topics.map((topic) => (
               <li key={topic.topic}>
-                <Chip tone={weak.has(topic.topic) ? 'warning' : 'neutral'}>
-                  {topic.topic.replaceAll('_', ' ')} · {toPercent(topic.avg)}%
-                </Chip>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-sm font-medium text-paper">
+                    {topicLabel(topic.topic)}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {topic.answers} {topic.answers === 1 ? 'answer' : 'answers'}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center gap-4">
+                  <div className="flex-1">
+                    <ProgressBar
+                      value={topic.avg}
+                      max={10}
+                      label={`${topicLabel(topic.topic)} average`}
+                    />
+                  </div>
+                  <span className="w-12 text-right text-sm font-semibold tabular-nums text-paper">
+                    {toPercent(topic.avg)}%
+                  </span>
+                </div>
               </li>
             ))}
           </ul>
-        </Card>
-      ) : (
-        <Card className="mt-6 p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-muted">
-            Topics
-          </h2>
-          <p className="mt-3 text-sm text-muted">
-            Topic scores appear after your first evaluated answers.{' '}
-            <Link
-              to="/setup"
-              className="font-semibold text-paper underline decoration-amber/60 underline-offset-4 hover:decoration-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-            >
-              Start an interview
-            </Link>
-            .
+        ) : (
+          <p className="mt-4 text-sm text-muted">
+            No topics evaluated yet. Finish an interview to see how each topic scored.
           </p>
-        </Card>
-      )}
+        )}
+      </Card>
     </div>
   )
 }

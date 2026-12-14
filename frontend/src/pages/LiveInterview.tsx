@@ -23,9 +23,8 @@ import {
   type SpeechInputHandle,
 } from '../services/speechInput'
 import { useInterviewStore } from '../stores/interviewStore'
+import { readMuted, writeMuted } from '../lib/preferences'
 import type { InterviewSession } from '../types/api'
-
-const MUTE_KEY = 'interviewsim.muted'
 
 const AVATAR_LABELS: Record<AvatarState, string> = {
   idle: 'Ready',
@@ -51,14 +50,6 @@ function MicIcon() {
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
     </svg>
   )
-}
-
-function readMuted(): boolean {
-  try {
-    return localStorage.getItem(MUTE_KEY) === 'true'
-  } catch {
-    return false
-  }
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -356,11 +347,7 @@ export function LiveInterview() {
   function toggleMuted() {
     const next = !muted
     setMuted(next)
-    try {
-      localStorage.setItem(MUTE_KEY, String(next))
-    } catch {
-      // Private mode without storage: the choice just does not persist.
-    }
+    writeMuted(next)
   }
 
   const planned = questionsPlanned
