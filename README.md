@@ -25,6 +25,20 @@ cp .env.example .env
 | `LLM_API_KEY` | Server-side LLM key; never expose to the frontend |
 
 Optional frontend override: `VITE_API_URL` (defaults to `http://localhost:8000`).
+`VITE_AVATAR_URL` overrides the avatar model path (defaults to `/avatars/interviewer.vrm`).
+
+## Avatar asset
+
+The live interview loads one VRM model from `frontend/public/avatars/interviewer.vrm`.
+The file in this repo is *VRM1_Constraint_Twist_Sample* © 2022 pixiv Inc., used under
+the [VRM Public License 1.0](https://vrm.dev/licenses/1.0/) (redistribution and
+modification allowed, credit not required; we credit it here). VRM files are
+typically 5–30 MB; this one is ~10 MB, and it is served as a static file, not
+bundled into the JS.
+
+If the file is missing, the interviewer panel shows a placeholder card and the
+interview continues normally. Replace it with any VRM 0.x or 1.0 avatar you hold
+a licence for — the renderer adapts to the model's own head bone.
 
 ## Backend
 
@@ -66,7 +80,10 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`; the page shows `Backend: ok` when the backend is reachable, `Backend: unreachable` if it is not.
+Open `http://localhost:5173`. Home → Setup → live interview (text or voice, always
+text for now) → report. The interviewer speaks each question through the browser's
+speech synthesis unless muted, and the interview works with or without the avatar
+model and with or without an LLM key.
 
 Build for production:
 

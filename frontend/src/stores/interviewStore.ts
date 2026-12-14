@@ -13,6 +13,7 @@ interface InterviewState {
   setLastEvaluation: (evaluation: Evaluation | null) => void
   setEvaluationUnavailable: (unavailable: boolean) => void
   incrementAnswered: () => void
+  seedAnsweredCount: (count: number) => void
   setPending: (pending: boolean) => void
   reset: () => void
 }
@@ -33,6 +34,8 @@ export const useInterviewStore = create<InterviewState>((set) => ({
   setLastEvaluation: (lastEvaluation) => set({ lastEvaluation }),
   setEvaluationUnavailable: (evaluationUnavailable) => set({ evaluationUnavailable }),
   incrementAnswered: () => set((state) => ({ answeredCount: state.answeredCount + 1 })),
+  seedAnsweredCount: (count) =>
+    set((state) => ({ answeredCount: Math.max(state.answeredCount, count) })),
   setPending: (pending) => set({ pending }),
   reset: () => set(initialState),
 }))

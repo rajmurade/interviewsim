@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { avatarStateFor } from '../avatar/state'
+import type { AvatarState } from '../avatar/state'
+import { Avatar } from '../components/Avatar/Avatar'
 import { Button } from '../components/UI/Button'
 import { ProgressBar } from '../components/UI/ProgressBar'
 import { ScoreBadge } from '../components/UI/ScoreBadge'
@@ -12,10 +15,28 @@ import {
   startSession,
   submitResponse,
 } from '../services/api'
+import { cancel as cancelSpeech, isSpeechSupported, speak } from '../services/speech'
 import { useInterviewStore } from '../stores/interviewStore'
 import type { InterviewSession } from '../types/api'
 
-const DURATION_BUDGETS: Record<number, number> = { 10: 5, 20: 8, 30: 10, 45: 15 }
+const MUTE_KEY = 'interviewsim.muted'
+
+const AVATAR_LABELS: Record<AvatarState, string> = {
+  idle: 'Idle',
+  listening: 'Listening',
+  thinking: 'Thinking',
+  speaking: 'Speaking',
+  greeting: 'Greeting',
+  waiting: 'Waiting',
+}
+
+function readMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
 
 const TYPE_LABELS: Record<string, string> = {
   technical: 'Technical interview',
@@ -59,6 +80,7 @@ export function LiveInterview() {
   const setLastEvaluation = useInterviewStore((state) => state.setLastEvaluation)
   const setEvaluationUnavailable = useInterviewStore((state) => state.setEvaluationUnavailable)
   const incrementAnswered = useInterviewStore((state) => state.incrementAnswered)
+  const seedAnsweredCount = useInterviewStore((state) => state.seedAnsweredCount)
   const setPending = useInterviewStore((state) => state.setPending)
   const reset = useInterviewStore((state) => state.reset)
 
@@ -68,6 +90,21 @@ export function LiveInterview() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [questionsPlanned, setQuestionsPlanned] = useState<number | null>(null)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [answerFocused, setAnswerFocused] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [greeting, setGreeting] = useState(true)
+  const [muted, setMuted] = useState(readMuted)
+  const [speechBlocked, setSpeechBlocked] = useState(false)
+  const speechRun = useRef(0)
+
+  const runSpeech = useCallback(async (text: string) => {
+    const run = ++speechRun.current
+    setSpeaking(true)
+    const result = await speak(text)
+    if (speechRun.current !== run) return
+    setSpeaking(false)
+    if (result === 'blocked') setSpeechBlocked(true)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -77,6 +114,7 @@ export function LiveInterview() {
     setLoadError(null)
     setSubmitError(null)
     setQuestionsPlanned(null)
+    setGreeting(true)
 
     async function load() {
       if (!validId) {
@@ -86,7 +124,14 @@ export function LiveInterview() {
       try {
         let loaded: InterviewSession = await getSession(id)
         if (loaded.status === 'created') {
-          loaded = await startSession(id)
+          try {
+            loaded = await startSession(id)
+          } catch (caught) {
+            // StrictMode mounts the effect twice: the second start hits 409 because
+            // the first already started it. Treat that as success.
+            if (!(caught instanceof ApiError && caught.status === 409)) throw caught
+            loaded = await getSession(id)
+          }
         }
         if (!active) return
         setSession(loaded)
@@ -118,9 +163,12 @@ export function LiveInterview() {
 
         try {
           const report = await getReport(id)
-          if (active) setQuestionsPlanned(report.overall.questions_planned)
+          if (active) {
+            setQuestionsPlanned(report.overall.questions_planned)
+            seedAnsweredCount(report.overall.questions_answered)
+          }
         } catch {
-          // The progress bar falls back to the duration budget.
+          // A failed report call only costs the progress total; show "—".
         }
       } catch (caught) {
         if (active) {
@@ -141,6 +189,7 @@ export function LiveInterview() {
     reset,
     setSession,
     setCurrentQuestion,
+    seedAnsweredCount,
   ])
 
   const startedAt = session?.started_at ? parseUtc(session.started_at) : null
@@ -154,10 +203,46 @@ export function LiveInterview() {
     return () => clearInterval(timer)
   }, [startedAt])
 
-  const planned =
-    questionsPlanned ?? (session ? (DURATION_BUDGETS[session.duration] ?? 0) : 0)
+  useEffect(() => {
+    const timer = setTimeout(() => setGreeting(false), 2500)
+    return () => clearTimeout(timer)
+  }, [])
+
+  const questionId = currentQuestion?.question_id ?? null
+  const questionText = currentQuestion?.question_text ?? ''
+  useEffect(() => {
+    if (questionId === null || muted || !isSpeechSupported()) return
+    void runSpeech(questionText)
+    return () => {
+      speechRun.current += 1
+      cancelSpeech()
+      setSpeaking(false)
+    }
+  }, [questionId, questionText, muted, runSpeech])
+
+  // Leaving the screen must always stop the voice, even if nothing is being spoken.
+  useEffect(() => cancelSpeech, [])
+
+  function toggleMuted() {
+    const next = !muted
+    setMuted(next)
+    try {
+      localStorage.setItem(MUTE_KEY, String(next))
+    } catch {
+      // Private mode without storage: the choice just does not persist.
+    }
+  }
+
+  const planned = questionsPlanned
   const durationSeconds = (session?.duration ?? 0) * 60
   const timeUp = durationSeconds > 0 && elapsedSeconds >= durationSeconds
+  const avatarState = avatarStateFor({
+    completed,
+    pending,
+    listening: answerFocused,
+    speaking,
+    greeting,
+  })
 
   async function handleSubmit() {
     if (!session || !currentQuestion || pending || answer.trim().length === 0) return
@@ -165,6 +250,8 @@ export function LiveInterview() {
     setSubmitError(null)
     setLastEvaluation(null)
     setEvaluationUnavailable(false)
+    cancelSpeech()
+    setSpeaking(false)
     try {
       const submitted = await submitResponse(
         session.session_id,
@@ -177,15 +264,9 @@ export function LiveInterview() {
       try {
         const evaluation = await evaluateResponse(submitted.response_id)
         setLastEvaluation(evaluation)
-      } catch (caught) {
-        if (
-          caught instanceof ApiError &&
-          (caught.status === 502 || caught.status === 503)
-        ) {
-          setEvaluationUnavailable(true)
-        } else {
-          throw caught
-        }
+      } catch {
+        // Evaluation never blocks the interview; the answer is already stored.
+        setEvaluationUnavailable(true)
       }
 
       try {
@@ -254,18 +335,43 @@ export function LiveInterview() {
           aria-label="Interviewer"
           className="flex flex-col overflow-hidden rounded-md border border-line bg-panel"
         >
-          <div className="flex aspect-[4/3] items-center justify-center border-b border-line bg-panel-strong">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border border-line text-3xl font-semibold text-amber">
-              A
-            </div>
+          <div className="aspect-[4/3] border-b border-line bg-panel-strong">
+            <Avatar state={avatarState} />
           </div>
           <div className="p-5">
             <p className="text-base font-semibold text-paper">Alex</p>
-            <p className="text-sm text-muted">Interviewer · {TYPE_LABELS[session?.interview_type ?? ''] ?? 'Interview'}</p>
-            <p className="mt-3 text-sm text-muted">
-              <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
-              {pending ? 'Listening' : 'Speaking'}
+            <p className="text-sm text-muted">
+              Interviewer · {TYPE_LABELS[session?.interview_type ?? ''] ?? 'Interview'}
             </p>
+            <p aria-live="polite" className="mt-3 text-sm text-muted">
+              <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
+              {AVATAR_LABELS[avatarState]}
+            </p>
+            {isSpeechSupported() ? (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void runSpeech(questionText)}
+                  disabled={!currentQuestion || speaking || muted}
+                  className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Hear the question
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={muted}
+                  onClick={toggleMuted}
+                  className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                >
+                  {muted ? 'Unmute interviewer' : 'Mute interviewer'}
+                </button>
+              </div>
+            ) : null}
+            {speechBlocked && !muted ? (
+              <p className="mt-2 text-xs text-muted">
+                Your browser blocked autoplay. Press “Hear the question”.
+              </p>
+            ) : null}
           </div>
           <div className="mt-auto space-y-4 border-t border-line p-5">
             <div>
@@ -283,12 +389,12 @@ export function LiveInterview() {
               <div className="mb-2 flex items-baseline justify-between">
                 <span className="text-sm text-muted">Progress</span>
                 <span className="text-sm tabular-nums text-paper">
-                  {answeredCount} / {planned || '—'}
+                  {answeredCount} / {planned ?? '—'}
                 </span>
               </div>
               <ProgressBar
                 value={answeredCount}
-                max={planned}
+                max={planned ?? 0}
                 label="Interview progress"
               />
             </div>
@@ -310,7 +416,7 @@ export function LiveInterview() {
                 Interview complete
               </h2>
               <p className="mt-3 text-base text-muted">
-                You answered {answeredCount} of {planned || 'the planned'} questions.
+                You answered {answeredCount} of {planned ?? '?'} questions.
                 The report turns those answers into topics to review.
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
@@ -356,6 +462,8 @@ export function LiveInterview() {
                   rows={6}
                   disabled={pending}
                   onChange={(event) => setAnswer(event.target.value)}
+                  onFocus={() => setAnswerFocused(true)}
+                  onBlur={() => setAnswerFocused(false)}
                   onKeyDown={(event) => {
                     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
                       event.preventDefault()
