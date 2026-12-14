@@ -117,7 +117,7 @@ export function Login() {
         </Field>
 
         {error ? (
-          <p role="alert" className="text-sm text-amber">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         ) : null}

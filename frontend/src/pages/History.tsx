@@ -159,7 +159,7 @@ export function History() {
           <p className="text-sm text-muted">Sign in to see your interviews.</p>
           <Link
             to="/login?next=/history"
-            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             Sign in
           </Link>
@@ -189,7 +189,7 @@ export function History() {
               </p>
               <Link
                 to="/setup"
-                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
               >
                 Start interview
               </Link>

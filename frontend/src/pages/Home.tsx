@@ -41,6 +41,21 @@ const features = [
   },
 ]
 
+const steps = [
+  {
+    title: 'Set up in seconds',
+    text: 'Choose a role, experience level, interview type and difficulty.',
+  },
+  {
+    title: 'Answer out loud or in text',
+    text: 'The interviewer asks one question at a time and follows your answers.',
+  },
+  {
+    title: 'Review your report',
+    text: 'See scores, strong topics and the weak areas worth another pass.',
+  },
+]
+
 type ContinueProgress = { answered: number; planned: number }
 
 function formatDate(value: string | null): string {
@@ -143,7 +158,7 @@ export function Home() {
             <p className="text-sm text-muted">Sign in to see your interviews.</p>
             <Link
               to="/login?next=/"
-              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
             >
               Sign in
             </Link>
@@ -177,7 +192,7 @@ export function Home() {
             <div className="flex flex-wrap gap-3">
               <Link
                 to={`/interview/${continueSession.session_id}`}
-                className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
               >
                 Continue interview
               </Link>
@@ -192,7 +207,7 @@ export function Home() {
         ) : (
           <Link
             to="/setup"
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             Start interview
           </Link>
@@ -247,16 +262,81 @@ export function Home() {
         </section>
       ) : null}
 
-      <ul className="mt-24 grid gap-10 border-t border-line pt-10 sm:grid-cols-3">
-        {features.map((feature) => (
-          <li key={feature.title}>
-            <h2 className="text-sm font-semibold tracking-tight text-paper">
-              {feature.title}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{feature.text}</p>
-          </li>
-        ))}
-      </ul>
+      <section
+        id="features"
+        aria-labelledby="features-heading"
+        className="mt-24 border-t border-line pt-10"
+      >
+        <h2
+          id="features-heading"
+          className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
+        >
+          Features
+        </h2>
+        <ul className="mt-6 grid gap-10 sm:grid-cols-3">
+          {features.map((feature) => (
+            <li key={feature.title}>
+              <h3 className="text-sm font-semibold tracking-tight text-paper">
+                {feature.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{feature.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section
+        id="how-it-works"
+        aria-labelledby="how-heading"
+        className="mt-16 border-t border-line pt-10"
+      >
+        <h2
+          id="how-heading"
+          className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
+        >
+          How it works
+        </h2>
+        <ol className="mt-6 grid gap-8 sm:grid-cols-3">
+          {steps.map((step, index) => (
+            <li key={step.title}>
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber/40 bg-amber/10 text-sm font-semibold text-amber">
+                {index + 1}
+              </span>
+              <h3 className="mt-3 text-sm font-semibold tracking-tight text-paper">
+                {step.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section
+        id="pricing"
+        aria-labelledby="pricing-heading"
+        className="mt-16 border-t border-line pt-10"
+      >
+        <h2
+          id="pricing-heading"
+          className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
+        >
+          Pricing
+        </h2>
+        <div className="mt-6 rounded-2xl border border-line bg-panel p-6 sm:flex sm:items-center sm:justify-between sm:gap-8">
+          <div>
+            <p className="text-lg font-semibold text-paper">Free while in beta</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Every interview, report and performance view is included. No card needed.
+            </p>
+          </div>
+          <Link
+            to="/setup"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:mt-0 sm:shrink-0"
+          >
+            Start practising
+          </Link>
+        </div>
+      </section>
     </main>
   )
 }

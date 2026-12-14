@@ -1,0 +1,65 @@
+interface DonutProps {
+  /** 0–100. */
+  value: number
+  /** Ring thickness in px. */
+  thickness?: number
+  label?: string
+  tone?: 'teal' | 'blue'
+  size?: number
+}
+
+const TONES = {
+  teal: '#2dd4bf',
+  blue: '#3b82f6',
+} as const
+
+export function Donut({
+  value,
+  thickness = 10,
+  label,
+  tone = 'teal',
+  size = 120,
+}: DonutProps) {
+  const bounded = Math.min(100, Math.max(0, value))
+  const radius = (size - thickness) / 2
+  const circumference = 2 * Math.PI * radius
+  const dash = (bounded / 100) * circumference
+
+  return (
+    <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        role="img"
+        aria-label={label ? `${label}: ${bounded}%` : `${bounded}%`}
+        className="-rotate-90"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="rgba(120,160,220,0.18)"
+          strokeWidth={thickness}
+        />
+        {bounded > 0 ? (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke={TONES[tone]}
+            strokeWidth={thickness}
+            strokeLinecap="round"
+            strokeDasharray={`${dash} ${circumference - dash}`}
+          />
+        ) : null}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-xl font-semibold tabular-nums text-paper">{bounded}%</span>
+        {label ? <span className="text-xs text-muted">{label}</span> : null}
+      </div>
+    </div>
+  )
+}

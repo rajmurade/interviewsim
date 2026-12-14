@@ -17,7 +17,7 @@ export function Field({ label, htmlFor, error, hint, children }: FieldProps) {
       {children}
       {hint ? <p className="text-sm text-muted">{hint}</p> : null}
       {error ? (
-        <p role="alert" className="text-sm text-amber">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       ) : null}

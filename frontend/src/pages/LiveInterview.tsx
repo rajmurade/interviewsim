@@ -479,7 +479,7 @@ export function LiveInterview() {
         <div className="mt-8 flex gap-4">
           <Link
             to={`/login?next=${location.pathname}`}
-            className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             Sign in
           </Link>
@@ -507,7 +507,7 @@ export function LiveInterview() {
         <div className="mt-8 flex gap-4">
           <Link
             to="/setup"
-            className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             Back to setup
           </Link>
@@ -554,7 +554,7 @@ export function LiveInterview() {
                 <span className="font-mono text-sm tabular-nums text-paper">
                   {formatTimer(elapsedSeconds)}
                 </span>
-                {timeUp ? <span className="text-xs text-amber">Time is up</span> : null}
+                {timeUp ? <span className="text-xs text-warning">Time is up</span> : null}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs uppercase tracking-[0.16em] text-muted">Progress</span>
@@ -611,7 +611,7 @@ export function LiveInterview() {
               <div className="mt-8 flex flex-wrap gap-4">
                 <Link
                   to={`/report/${id}`}
-                  className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                  className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                 >
                   View report
                 </Link>
@@ -705,7 +705,7 @@ export function LiveInterview() {
                         if (listening) stopListening()
                         else startListening()
                       }}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-md bg-amber px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-md bg-amber px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                     >
                       <MicIcon />
                       {listening ? 'Stop listening' : 'Speak your answer'}
