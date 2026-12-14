@@ -329,9 +329,10 @@ describe('LiveInterview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
 
     expect(await screen.findByText(EVALUATION.feedback)).toBeInTheDocument()
+    expect(screen.getByText('Feedback on question 1')).toBeInTheDocument()
     expect(screen.getByText('Correctness')).toBeInTheDocument()
     expect(screen.getByText('8.0')).toBeInTheDocument()
-    expect(screen.getByText('Missing concepts: hashing')).toBeInTheDocument()
+    expect(screen.getByText("Your answer didn't mention: hashing.")).toBeInTheDocument()
   })
 
   it('advances to the next question when evaluation fails with an unexpected error', async () => {
@@ -554,7 +555,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    expect(screen.getByText(/Voice mode/)).toBeInTheDocument()
+    expect(screen.getByText('Easy · Voice')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
 
     const recognition = recognitions[0]

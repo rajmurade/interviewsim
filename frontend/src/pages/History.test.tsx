@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
@@ -174,6 +174,30 @@ describe('History', () => {
     expect(within(tile('Weakest topic')).getByText('—')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(screen.getAllByText('Not evaluated')).toHaveLength(2)
+  })
+
+  it('caps the list at eight and filters by status', async () => {
+    const many: Performance = {
+      ...PERFORMANCE,
+      sessions: Array.from({ length: 10 }, (_, index) => ({
+        ...PERFORMANCE.sessions[0],
+        session_id: index + 1,
+        status: index % 2 === 0 ? 'in_progress' : 'completed',
+      })),
+    }
+    stubFetch(many)
+
+    renderHistory()
+
+    expect(await screen.findByText('All interviews')).toBeInTheDocument()
+    const rows = () => screen.getAllByRole('link', { name: /^(Report|Continue)$/ })
+    expect(rows()).toHaveLength(8)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }))
+    expect(rows()).toHaveLength(10)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }))
+    expect(rows()).toHaveLength(5)
   })
 
   it('offers the start CTA when there are no sessions', async () => {

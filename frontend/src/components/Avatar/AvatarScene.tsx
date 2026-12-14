@@ -72,7 +72,8 @@ function InterviewerModel({ url, state, onFail }: AvatarSceneProps) {
     }
   }, [url])
 
-  // Frame head and shoulders from the model's own head bone.
+  // Frame head and shoulders from the model's own head bone: about 10% headroom,
+  // chest at the bottom edge and the hands outside the frame.
   useEffect(() => {
     if (!vrm) return
     const head = vrm.humanoid?.getNormalizedBoneNode('head')
@@ -81,8 +82,8 @@ function InterviewerModel({ url, state, onFail }: AvatarSceneProps) {
       vrm.scene.updateMatrixWorld(true)
       headY = new THREE.Vector3().setFromMatrixPosition(head.matrixWorld).y
     }
-    camera.position.set(0, headY - 0.06, 1.05)
-    camera.lookAt(0, headY - 0.16, 0)
+    camera.position.set(0, headY + 0.02, 1.55)
+    camera.lookAt(0, headY - 0.17, 0)
     camera.updateProjectionMatrix()
   }, [vrm, camera])
 
@@ -93,6 +94,13 @@ function InterviewerModel({ url, state, onFail }: AvatarSceneProps) {
     const expressions = vrm.expressionManager
     const head = humanoid?.getNormalizedBoneNode('head')
     const chest = humanoid?.getNormalizedBoneNode('chest') ?? humanoid?.getNormalizedBoneNode('spine')
+
+    // The VRM rest pose is a T-pose. Swing both upper arms down and slightly
+    // forward into a relaxed A-pose; normalized bones use model-space axes.
+    const leftArm = humanoid?.getNormalizedBoneNode('leftUpperArm')
+    const rightArm = humanoid?.getNormalizedBoneNode('rightUpperArm')
+    if (leftArm) leftArm.rotation.set(-0.12, 0, -1.15)
+    if (rightArm) rightArm.rotation.set(-0.12, 0, 1.15)
 
     if (chest) {
       chest.rotation.x = Math.sin(t * 1.4) * 0.012
@@ -151,7 +159,7 @@ export default function AvatarScene({ url, state, onFail }: AvatarSceneProps) {
     <Canvas
       frameloop={hidden ? 'never' : 'always'}
       dpr={[1, 2]}
-      camera={{ fov: 30, position: [0, 1.35, 1.05], near: 0.05, far: 10 }}
+      camera={{ fov: 30, position: [0, 1.4, 1.55], near: 0.05, far: 10 }}
       gl={{ antialias: true, alpha: true }}
       style={{ width: '100%', height: '100%' }}
     >

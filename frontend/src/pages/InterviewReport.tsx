@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { OFFLINE_EXPLANATION, OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
+import { SkeletonStatus } from '../components/UI/Skeleton'
 import {
   ApiError,
   createSession,
@@ -147,7 +148,7 @@ export function InterviewReport() {
     return (
       <main className="mx-auto max-w-4xl px-6 py-20">
         <OfflineBanner />
-        <p className="text-sm text-muted">Loading the report…</p>
+        <SkeletonStatus label="Loading the report" className="mt-8" />
       </main>
     )
   }

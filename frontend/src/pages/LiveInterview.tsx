@@ -28,12 +28,12 @@ import type { InterviewSession } from '../types/api'
 const MUTE_KEY = 'interviewsim.muted'
 
 const AVATAR_LABELS: Record<AvatarState, string> = {
-  idle: 'Idle',
+  idle: 'Ready',
   listening: 'Listening',
   thinking: 'Thinking',
   speaking: 'Speaking',
-  greeting: 'Greeting',
-  waiting: 'Waiting',
+  greeting: 'Saying hello',
+  waiting: 'Standing by',
 }
 
 function MicIcon() {
@@ -530,7 +530,7 @@ export function LiveInterview() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 pb-20 pt-10">
+    <main className="mx-auto max-w-6xl px-6 pb-20 pt-8">
       <OfflineBanner />
       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
         Live interview
@@ -539,86 +539,88 @@ export function LiveInterview() {
         {session ? TYPE_LABELS[session.interview_type] ?? session.interview_type : 'Interview'}
       </h1>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-5">
         <section
           aria-label="Interviewer"
           className="flex flex-col overflow-hidden rounded-md border border-line bg-panel"
         >
-          <div className="aspect-[4/3] border-b border-line bg-panel-strong">
+          <div className="h-[15rem] border-b border-line bg-panel-strong sm:h-[18rem] lg:h-[22rem]">
             <Avatar state={avatarState} />
           </div>
-          <div className="p-5">
-            <p className="text-base font-semibold text-paper">Alex</p>
-            <p className="text-sm text-muted">
+          <div className="px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <div>
+                <p className="text-base font-semibold text-paper">Alex</p>
+                <p aria-live="polite" className="text-sm text-muted">
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
+                  {AVATAR_LABELS[avatarState]}
+                </p>
+              </div>
+              {isSpeechSupported() ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void runSpeech(questionText)}
+                    disabled={!currentQuestion || speaking || muted}
+                    className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    Hear the question
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={muted}
+                    onClick={toggleMuted}
+                    className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                  >
+                    {muted ? 'Unmute interviewer' : 'Mute interviewer'}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+            <p className="mt-1 text-xs text-muted">
               Interviewer · {TYPE_LABELS[session?.interview_type ?? ''] ?? 'Interview'}
             </p>
-            <p aria-live="polite" className="mt-3 text-sm text-muted">
-              <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
-              {AVATAR_LABELS[avatarState]}
-            </p>
-            {isSpeechSupported() ? (
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void runSpeech(questionText)}
-                  disabled={!currentQuestion || speaking || muted}
-                  className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  Hear the question
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={muted}
-                  onClick={toggleMuted}
-                  className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  {muted ? 'Unmute interviewer' : 'Mute interviewer'}
-                </button>
-              </div>
-            ) : null}
             {speechBlocked && !muted ? (
               <p className="mt-2 text-xs text-muted">
                 Your browser blocked autoplay. Press “Hear the question”.
               </p>
             ) : null}
           </div>
-          <div className="mt-auto space-y-4 border-t border-line p-5">
+          <div className="grid grid-cols-3 gap-3 border-t border-line px-5 py-2.5">
             <div>
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm text-muted">Time</span>
-                <span className="font-mono text-sm tabular-nums text-paper">
-                  {formatTimer(elapsedSeconds)}
-                </span>
-              </div>
-              {timeUp ? (
-                <p className="mt-1 text-sm text-amber">Time is up</p>
-              ) : null}
+              <span className="text-xs uppercase tracking-[0.16em] text-muted">Time</span>
+              <p className="mt-1 font-mono text-sm tabular-nums text-paper">
+                {formatTimer(elapsedSeconds)}
+              </p>
+              {timeUp ? <p className="mt-1 text-xs text-amber">Time is up</p> : null}
             </div>
             <div>
-              <div className="mb-2 flex items-baseline justify-between">
-                <span className="text-sm text-muted">Progress</span>
-                <span className="text-sm tabular-nums text-paper">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className="text-xs uppercase tracking-[0.16em] text-muted">Progress</span>
+                <span className="text-xs tabular-nums text-paper">
                   {answeredCount} / {planned ?? '—'}
                 </span>
               </div>
-              <ProgressBar
-                value={answeredCount}
-                max={planned ?? 0}
-                label="Interview progress"
-              />
+              <div className="mt-2">
+                <ProgressBar
+                  value={answeredCount}
+                  max={planned ?? 0}
+                  label="Interview progress"
+                />
+              </div>
             </div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm text-muted">Session</span>
-              <span className="text-sm text-paper">
+            <div>
+              <span className="text-xs uppercase tracking-[0.16em] text-muted">Session</span>
+              <p className="mt-1 text-sm text-paper">
                 {DIFFICULTY_LABELS[session?.difficulty ?? ''] ?? session?.difficulty ?? '—'}
                 {' · '}
-                {session?.mode === 'voice' ? 'Voice mode' : 'Text mode'}
-              </span>
+                {session?.mode === 'voice' ? 'Voice' : 'Text'}
+              </p>
             </div>
           </div>
         </section>
 
-        <section className="flex min-h-[32rem] flex-col rounded-md border border-line bg-panel p-6">
+        <section className="flex min-h-[26rem] flex-col rounded-md border border-line bg-panel p-4 sm:p-5 lg:p-6">
           {completed ? (
             <div className="flex flex-1 flex-col justify-center">
               <h2 className="text-2xl font-semibold tracking-tight text-paper">
@@ -645,6 +647,53 @@ export function LiveInterview() {
             </div>
           ) : currentQuestion ? (
             <>
+              {lastEvaluation || evaluationUnavailable ? (
+                <div className="mb-6 border-b border-line pb-5">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
+                    Feedback on question {answeredCount}
+                  </h2>
+                  {evaluationUnavailable ? (
+                    <p className="mt-2 text-sm text-muted">
+                      Evaluation unavailable — your answer is still saved.
+                    </p>
+                  ) : lastEvaluation ? (
+                    <>
+                      <p className="mt-2 text-sm leading-relaxed text-paper">
+                        {lastEvaluation.feedback}
+                      </p>
+                      <div className="mt-3 grid grid-cols-2 gap-x-6 sm:grid-cols-3">
+                        <ScoreBadge
+                          label="Correctness"
+                          score={lastEvaluation.correctness_score}
+                        />
+                        <ScoreBadge
+                          label="Understanding"
+                          score={lastEvaluation.understanding_score}
+                        />
+                        <ScoreBadge
+                          label="Completeness"
+                          score={lastEvaluation.completeness_score}
+                        />
+                        <ScoreBadge label="Reasoning" score={lastEvaluation.reasoning_score} />
+                        <ScoreBadge
+                          label="Practical"
+                          score={lastEvaluation.practical_application_score}
+                        />
+                        <ScoreBadge
+                          label="Communication"
+                          score={lastEvaluation.communication_score}
+                        />
+                      </div>
+                      {lastEvaluation.missing_concepts.length > 0 ? (
+                        <p className="mt-3 text-sm text-muted">
+                          Your answer didn't mention:{' '}
+                          {lastEvaluation.missing_concepts.join(', ')}.
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
                   Question {answeredCount + 1}
@@ -655,7 +704,7 @@ export function LiveInterview() {
               </div>
               <p
                 aria-live="polite"
-                className="mt-5 text-2xl font-medium leading-snug tracking-tight text-paper"
+                className="mt-4 text-xl font-medium leading-snug tracking-tight text-paper sm:text-2xl"
               >
                 {currentQuestion.question_text}
               </p>
@@ -665,7 +714,7 @@ export function LiveInterview() {
                 </p>
               ) : null}
 
-              <div className="mt-8">
+              <div className="mt-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <label htmlFor="answer" className="text-sm font-medium text-paper">
                     Your answer
@@ -678,7 +727,7 @@ export function LiveInterview() {
                         if (listening) stopListening()
                         else startListening()
                       }}
-                      className="inline-flex min-h-9 items-center gap-2 rounded-md bg-amber px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-md bg-amber px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                     >
                       <MicIcon />
                       {listening ? 'Stop listening' : 'Speak your answer'}
@@ -705,7 +754,7 @@ export function LiveInterview() {
                   ref={answerRef}
                   value={answer}
                   maxLength={4000}
-                  rows={6}
+                  rows={5}
                   disabled={pending}
                   onChange={(event) => setAnswer(event.target.value)}
                   onFocus={() => setAnswerFocused(true)}
@@ -741,40 +790,6 @@ export function LiveInterview() {
                     {submitError}
                   </p>
                 ) : null}
-              </div>
-
-              <div className="mt-8 min-h-44 border-t border-line pt-5">
-                {evaluationUnavailable ? (
-                  <p className="text-sm text-muted">
-                    Evaluation unavailable — your answer is still saved.
-                  </p>
-                ) : lastEvaluation ? (
-                  <div>
-                    <p className="text-sm leading-relaxed text-paper">
-                      {lastEvaluation.feedback}
-                    </p>
-                    <div className="mt-4 grid gap-x-8 sm:grid-cols-2">
-                      <ScoreBadge label="Correctness" score={lastEvaluation.correctness_score} />
-                      <ScoreBadge label="Understanding" score={lastEvaluation.understanding_score} />
-                      <ScoreBadge label="Completeness" score={lastEvaluation.completeness_score} />
-                      <ScoreBadge label="Reasoning" score={lastEvaluation.reasoning_score} />
-                      <ScoreBadge
-                        label="Practical application"
-                        score={lastEvaluation.practical_application_score}
-                      />
-                      <ScoreBadge label="Communication" score={lastEvaluation.communication_score} />
-                    </div>
-                    {lastEvaluation.missing_concepts.length > 0 ? (
-                      <p className="mt-3 text-sm text-muted">
-                        Missing concepts: {lastEvaluation.missing_concepts.join(', ')}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted">
-                    Feedback for the previous answer will appear here.
-                  </p>
-                )}
               </div>
             </>
           ) : (

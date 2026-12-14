@@ -105,6 +105,14 @@ export function InterviewSetup() {
     isDuration(form.duration) &&
     isMode(form.mode)
 
+  const summary = [
+    isJobRole(form.jobRole) ? ROLE_LABELS[form.jobRole] : 'Choose a role',
+    EXPERIENCE_LABELS[form.experienceLevel],
+    TYPE_LABELS[form.interviewType],
+    DIFFICULTY_LABELS[form.difficulty],
+    `${form.duration} min`,
+  ].join(' · ')
+
   async function handleStart() {
     if (!valid || pending || !isJobRole(form.jobRole)) return
     setPending(true)
@@ -145,138 +153,159 @@ export function InterviewSetup() {
       <p className="mt-3 text-base text-muted">
         Six choices decide the question bank, difficulty and report.
       </p>
+      <p aria-live="polite" className="mt-4 text-sm text-paper">
+        {summary}
+      </p>
 
-      <div className="mt-10 grid gap-6 border-t border-line pt-10 sm:grid-cols-2">
-        <Field label="Job role" htmlFor="job-role">
-          <select
-            id="job-role"
-            className={selectClassName}
-            value={form.jobRole}
-            onChange={(event) => {
-              const value = event.target.value
-              setForm({
-                ...form,
-                jobRole: isJobRole(value) ? value : '',
-              })
-            }}
-          >
-            <option value="">Select a role</option>
-            {JOB_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ROLE_LABELS[role]}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Experience level" htmlFor="experience-level">
-          <select
-            id="experience-level"
-            className={selectClassName}
-            value={form.experienceLevel}
-            onChange={(event) => {
-              const value = event.target.value
-              if (isExperienceLevel(value)) {
-                setForm({ ...form, experienceLevel: value })
-              }
-            }}
-          >
-            {EXPERIENCE_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {EXPERIENCE_LABELS[level]}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Interview type" htmlFor="interview-type">
-          <select
-            id="interview-type"
-            className={selectClassName}
-            value={form.interviewType}
-            onChange={(event) => {
-              const value = event.target.value
-              if (isInterviewType(value)) {
-                setForm({ ...form, interviewType: value })
-              }
-            }}
-          >
-            {INTERVIEW_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {TYPE_LABELS[type]}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Difficulty" htmlFor="difficulty">
-          <select
-            id="difficulty"
-            className={selectClassName}
-            value={form.difficulty}
-            onChange={(event) => {
-              const value = event.target.value
-              if (isDifficulty(value)) {
-                setForm({ ...form, difficulty: value })
-              }
-            }}
-          >
-            {DIFFICULTIES.map((difficulty) => (
-              <option key={difficulty} value={difficulty}>
-                {DIFFICULTY_LABELS[difficulty]}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Duration" htmlFor="duration">
-          <select
-            id="duration"
-            className={selectClassName}
-            value={form.duration}
-            onChange={(event) => {
-              const value = Number(event.target.value)
-              if (isDuration(value)) {
-                setForm({ ...form, duration: value })
-              }
-            }}
-          >
-            {DURATIONS.map((duration) => (
-              <option key={duration} value={duration}>
-                {duration} minutes
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field
-          label="Mode"
-          htmlFor="mode"
-          hint={
-            form.mode === 'voice'
-              ? 'Speak your answers or type them during the interview.'
-              : 'Type your answers during the interview.'
-          }
+      <section aria-labelledby="role-level-heading" className="mt-10 border-t border-line pt-8">
+        <h2
+          id="role-level-heading"
+          className="text-sm font-semibold uppercase tracking-[0.18em] text-muted"
         >
-          <select
-            id="mode"
-            className={selectClassName}
-            value={form.mode}
-            onChange={(event) => {
-              const value = event.target.value
-              if (isMode(value)) {
-                setForm({ ...form, mode: value })
-              }
-            }}
+          Role and level
+        </h2>
+        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+          <Field label="Job role" htmlFor="job-role">
+            <select
+              id="job-role"
+              className={selectClassName}
+              value={form.jobRole}
+              onChange={(event) => {
+                const value = event.target.value
+                setForm({
+                  ...form,
+                  jobRole: isJobRole(value) ? value : '',
+                })
+              }}
+            >
+              <option value="">Select a role</option>
+              {JOB_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_LABELS[role]}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Experience level" htmlFor="experience-level">
+            <select
+              id="experience-level"
+              className={selectClassName}
+              value={form.experienceLevel}
+              onChange={(event) => {
+                const value = event.target.value
+                if (isExperienceLevel(value)) {
+                  setForm({ ...form, experienceLevel: value })
+                }
+              }}
+            >
+              {EXPERIENCE_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {EXPERIENCE_LABELS[level]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </section>
+
+      <section aria-labelledby="format-length-heading" className="mt-10 border-t border-line pt-8">
+        <h2
+          id="format-length-heading"
+          className="text-sm font-semibold uppercase tracking-[0.18em] text-muted"
+        >
+          Format and length
+        </h2>
+        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+          <Field label="Interview type" htmlFor="interview-type">
+            <select
+              id="interview-type"
+              className={selectClassName}
+              value={form.interviewType}
+              onChange={(event) => {
+                const value = event.target.value
+                if (isInterviewType(value)) {
+                  setForm({ ...form, interviewType: value })
+                }
+              }}
+            >
+              {INTERVIEW_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {TYPE_LABELS[type]}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Difficulty" htmlFor="difficulty">
+            <select
+              id="difficulty"
+              className={selectClassName}
+              value={form.difficulty}
+              onChange={(event) => {
+                const value = event.target.value
+                if (isDifficulty(value)) {
+                  setForm({ ...form, difficulty: value })
+                }
+              }}
+            >
+              {DIFFICULTIES.map((difficulty) => (
+                <option key={difficulty} value={difficulty}>
+                  {DIFFICULTY_LABELS[difficulty]}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Duration" htmlFor="duration">
+            <select
+              id="duration"
+              className={selectClassName}
+              value={form.duration}
+              onChange={(event) => {
+                const value = Number(event.target.value)
+                if (isDuration(value)) {
+                  setForm({ ...form, duration: value })
+                }
+              }}
+            >
+              {DURATIONS.map((duration) => (
+                <option key={duration} value={duration}>
+                  {duration} minutes
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field
+            label="Mode"
+            htmlFor="mode"
+            hint={
+              form.mode === 'voice'
+                ? 'Speak your answers or type them during the interview.'
+                : 'Type your answers during the interview.'
+            }
           >
-            {MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode === 'text' ? 'Text' : 'Voice'}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+            <select
+              id="mode"
+              className={selectClassName}
+              value={form.mode}
+              onChange={(event) => {
+                const value = event.target.value
+                if (isMode(value)) {
+                  setForm({ ...form, mode: value })
+                }
+              }}
+            >
+              {MODES.map((mode) => (
+                <option key={mode} value={mode}>
+                  {mode === 'text' ? 'Text' : 'Voice'}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </section>
 
       <div className="mt-10 flex flex-col gap-4 border-t border-line pt-8">
         {authRequired ? (
@@ -286,7 +315,7 @@ export function InterviewSetup() {
             </p>
             <Link
               to="/login?next=/setup"
-              className="inline-flex min-h-9 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
             >
               Sign in
             </Link>
@@ -297,9 +326,18 @@ export function InterviewSetup() {
           </p>
         ) : null}
         <div>
-          <Button onClick={handleStart} disabled={!valid || pending}>
+          <Button
+            onClick={handleStart}
+            disabled={!valid || pending}
+            aria-describedby={valid ? undefined : 'start-hint'}
+          >
             {pending ? 'Starting…' : 'Start interview'}
           </Button>
+          {!valid ? (
+            <p id="start-hint" className="mt-2 text-sm text-muted">
+              Choose a job role to start
+            </p>
+          ) : null}
         </div>
       </div>
     </main>

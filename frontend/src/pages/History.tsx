@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { Button } from '../components/UI/Button'
 import { ProgressBar } from '../components/UI/ProgressBar'
+import { SkeletonStatus } from '../components/UI/Skeleton'
 import { ApiError, getMyPerformance, getPerformance } from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import type { Performance, PerformanceSession } from '../types/api'
@@ -26,6 +28,14 @@ const STATUS_LABELS: Record<string, string> = {
   in_progress: 'In progress',
   completed: 'Completed',
 }
+
+type HistoryFilter = 'all' | 'completed' | 'in_progress'
+
+const FILTERS: { value: HistoryFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'in_progress', label: 'In progress' },
+]
 
 function formatDate(value: string | null): string {
   if (!value) return '—'
@@ -76,6 +86,8 @@ function sessionMeta(session: PerformanceSession): string {
 
 export function History() {
   const token = useAuthStore((state) => state.token)
+  const [filter, setFilter] = useState<HistoryFilter>('all')
+  const [showAll, setShowAll] = useState(false)
   const [state, setState] = useState<{
     token: string | null
     data: Performance | null
@@ -109,6 +121,9 @@ export function History() {
 
   const weakTopics =
     data?.topics.filter((topic) => data.weak_topics.includes(topic.topic)) ?? []
+  const filteredSessions =
+    data?.sessions.filter((session) => filter === 'all' || session.status === filter) ?? []
+  const visibleSessions = showAll ? filteredSessions : filteredSessions.slice(0, 8)
 
   return (
     <main className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-20">
@@ -142,7 +157,7 @@ export function History() {
           Could not load your progress.
         </p>
       ) : data === null ? (
-        <p className="mt-8 text-sm text-muted">Loading your progress…</p>
+        <SkeletonStatus label="Loading your progress" className="mt-8" />
       ) : (
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -219,8 +234,35 @@ export function History() {
                 >
                   All interviews
                 </h2>
+                <div
+                  role="group"
+                  aria-label="Filter interviews"
+                  className="mt-4 flex flex-wrap gap-2"
+                >
+                  {FILTERS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={filter === option.value}
+                      onClick={() => {
+                        setFilter(option.value)
+                        setShowAll(false)
+                      }}
+                      className={`inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${
+                        filter === option.value
+                          ? 'border-amber text-paper'
+                          : 'border-line text-muted hover:border-muted hover:text-paper'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                {visibleSessions.length === 0 ? (
+                  <p className="mt-4 text-sm text-muted">No interviews match this filter.</p>
+                ) : null}
                 <ul className="mt-4 divide-y divide-line">
-                  {data.sessions.map((session) => (
+                  {visibleSessions.map((session) => (
                     <li
                       key={session.session_id}
                       className="flex flex-wrap items-center justify-between gap-4 py-4"
@@ -243,13 +285,20 @@ export function History() {
                             ? `/report/${session.session_id}`
                             : `/interview/${session.session_id}`
                         }
-                        className="inline-flex min-h-9 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                        className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                       >
                         {session.status === 'completed' ? 'Report' : 'Continue'}
                       </Link>
                     </li>
                   ))}
                 </ul>
+                {filteredSessions.length > 8 ? (
+                  <div className="mt-4">
+                    <Button variant="secondary" onClick={() => setShowAll((value) => !value)}>
+                      {showAll ? 'Show recent 8' : `Show all ${filteredSessions.length}`}
+                    </Button>
+                  </div>
+                ) : null}
               </section>
 
               {weakTopics.length > 0 ? (

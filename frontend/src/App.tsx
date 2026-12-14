@@ -8,13 +8,15 @@ import { Login } from './pages/Login'
 import { useAuthStore } from './stores/authStore'
 
 const headerLinkClass =
-  'inline-flex min-h-9 items-center whitespace-nowrap rounded-md border border-line px-2 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:px-4'
+  'inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:px-3'
+
+const headerPrimaryClass =
+  'inline-flex min-h-11 items-center whitespace-nowrap rounded-md bg-amber px-3 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink'
 
 function Shell() {
   const location = useLocation()
   const user = useAuthStore((state) => state.user)
   const signOut = useAuthStore((state) => state.signOut)
-  const onHome = location.pathname === '/'
   const onHistory = location.pathname === '/history'
 
   return (
@@ -33,11 +35,9 @@ function Shell() {
                 History
               </Link>
             ) : null}
-            {onHome ? (
-              <Link to="/setup" aria-label="Start interview" className={headerLinkClass}>
-                Start<span className="hidden sm:inline"> interview</span>
-              </Link>
-            ) : null}
+            <Link to="/setup" aria-label="Start interview" className={headerPrimaryClass}>
+              Start<span className="hidden sm:inline"> interview</span>
+            </Link>
             {user ? (
               <>
                 {/* Hidden below sm so History + Start + Log out still fit at 375px. */}

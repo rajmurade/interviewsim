@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
+import { Skeleton } from '../components/UI/Skeleton'
 import { ApiError, getReport, listSessions } from '../services/api'
 import type { InterviewSession } from '../types/api'
 
@@ -160,13 +161,18 @@ export function Home() {
                 {typeLabel(continueSession.interview_type)} ·{' '}
                 {difficultyLabel(continueSession.difficulty)}
               </p>
-              <p className="mt-1 text-sm text-muted">
-                {progress
-                  ? `${progress.answered} of ${progress.planned} answered`
-                  : progressError
-                    ? 'Progress unavailable'
-                    : 'Loading progress…'}
-              </p>
+              {progress ? (
+                <p className="mt-1 text-sm text-muted">
+                  {progress.answered} of {progress.planned} answered
+                </p>
+              ) : progressError ? (
+                <p className="mt-1 text-sm text-muted">Progress unavailable</p>
+              ) : (
+                <div role="status">
+                  <span className="sr-only">Loading progress</span>
+                  <Skeleton className="mt-2 h-4 w-40" />
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
@@ -231,7 +237,7 @@ export function Home() {
                       ? `/report/${session.session_id}`
                       : `/interview/${session.session_id}`
                   }
-                  className="inline-flex min-h-9 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                  className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                 >
                   {session.status === 'completed' ? 'Report' : 'Continue'}
                 </Link>
