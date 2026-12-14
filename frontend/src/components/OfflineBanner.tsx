@@ -9,7 +9,7 @@ export function OfflineBanner() {
 
   return (
     <div
-      role="status"
+      role="note"
       className="mb-8 rounded-md border border-line bg-panel px-4 py-3 text-sm leading-relaxed text-muted"
     >
       {OFFLINE_EXPLANATION}

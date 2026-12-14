@@ -248,7 +248,7 @@ export function InterviewSetup() {
           htmlFor="mode"
           hint={
             form.mode === 'voice'
-              ? 'Voice mode arrives later; this interview will use text.'
+              ? 'Speak your answers or type them during the interview.'
               : 'Type your answers during the interview.'
           }
         >

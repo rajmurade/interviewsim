@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveInterview } from '../pages/LiveInterview'
@@ -26,6 +26,8 @@ const SESSION: InterviewSession = {
   started_at: '2026-01-01T10:00:00',
   completed_at: null,
 }
+
+const VOICE_SESSION: InterviewSession = { ...SESSION, mode: 'voice' }
 
 const QUESTION_1: QuestionPublic = {
   question_id: 1,
@@ -143,12 +145,84 @@ function stubSpeech(): SpeechStub {
   return { spoken, cancel }
 }
 
+interface StubSpeechResult {
+  isFinal: boolean
+  length: number
+  [index: number]: { transcript: string }
+}
+
+interface StubSpeechEvent {
+  resultIndex: number
+  results: { length: number } & Record<number, StubSpeechResult>
+}
+
+interface FakeRecognition {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  maxAlternatives: number
+  onresult: ((event: StubSpeechEvent) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: ReturnType<typeof vi.fn>
+  stop: ReturnType<typeof vi.fn>
+  abort: ReturnType<typeof vi.fn>
+}
+
+function stubRecognition(): FakeRecognition[] {
+  const instances: FakeRecognition[] = []
+
+  class Recognition implements FakeRecognition {
+    continuous = false
+    interimResults = false
+    lang = ''
+    maxAlternatives = 0
+    onresult: ((event: StubSpeechEvent) => void) | null = null
+    onerror: ((event: { error: string }) => void) | null = null
+    onend: (() => void) | null = null
+    start = vi.fn()
+    stop = vi.fn()
+    abort = vi.fn()
+    constructor() {
+      instances.push(this)
+    }
+  }
+
+  vi.stubGlobal('SpeechRecognition', Recognition)
+  return instances
+}
+
+function speechResults(final: string | null, interim: string | null): StubSpeechEvent {
+  const results: StubSpeechResult[] = []
+  if (final !== null) results.push({ isFinal: true, length: 1, 0: { transcript: final } })
+  if (interim !== null) {
+    results.push({ isFinal: false, length: 1, 0: { transcript: interim } })
+  }
+  const keyed: Record<number, StubSpeechResult> = {}
+  results.forEach((result, index) => {
+    keyed[index] = result
+  })
+  return { resultIndex: 0, results: { length: results.length, ...keyed } }
+}
+
+function voiceFetch(
+  extra: (url: string, method: string) => Response | null = () => null,
+) {
+  return liveFetch((url, method) => {
+    if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(VOICE_SESSION)
+    if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+    if (url === `${API}/api/interviews/7/current-question`) return jsonResponse(QUESTION_1)
+    return extra(url, method)
+  })
+}
+
 beforeEach(() => {
   useInterviewStore.getState().reset()
   localStorage.clear()
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -260,7 +334,7 @@ describe('LiveInterview', () => {
     expect(screen.getByText('Missing concepts: hashing')).toBeInTheDocument()
   })
 
-  it('keeps the question if evaluation fails with an unexpected error', async () => {
+  it('advances to the next question when evaluation fails with an unexpected error', async () => {
     let questionCalls = 0
     const fetchMock = liveFetch((url, method) => {
       if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(SESSION)
@@ -362,9 +436,177 @@ describe('LiveInterview', () => {
     expect(
       screen.getByText('That question was already answered — here is the current question.'),
     ).toBeInTheDocument()
+    expect(screen.getByLabelText('Your answer')).toHaveValue(
+      'A list is mutable; a tuple is immutable.',
+    )
     const questionFetches = fetchMock.mock.calls.filter(
       ([input]) => input === `${API}/api/interviews/7/current-question`,
     )
     expect(questionFetches).toHaveLength(2)
+  })
+
+  it('puts spoken text in the textarea, stops on request, and submits the edit', async () => {
+    const recognitions = stubRecognition()
+    let questionCalls = 0
+    const fetchMock = liveFetch((url, method) => {
+      if (url === `${API}/api/interviews/7` && method === 'GET') {
+        return jsonResponse(VOICE_SESSION)
+      }
+      if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+      }
+      if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      return null
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    expect(screen.getByText(/Voice mode/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+
+    const recognition = recognitions[0]
+    expect(recognition.start).toHaveBeenCalledTimes(1)
+    expect(recognition.continuous).toBe(true)
+    expect(recognition.interimResults).toBe(true)
+    expect(recognition.maxAlternatives).toBe(1)
+
+    act(() => {
+      recognition.onresult?.(speechResults(null, 'A list is'))
+    })
+    expect(screen.getByText('A list is')).toBeInTheDocument()
+
+    act(() => {
+      recognition.onresult?.(speechResults('A list is mutable.', null))
+    })
+    const textarea = screen.getByLabelText('Your answer')
+    expect(textarea).toHaveValue('A list is mutable.')
+
+    fireEvent.change(textarea, {
+      target: { value: 'A list is mutable; a tuple is immutable.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Stop listening' }))
+
+    expect(recognition.stop).toHaveBeenCalledTimes(1)
+    expect(textarea).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+    expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
+
+    const submitCall = fetchMock.mock.calls.find(
+      ([input]) => input === `${API}/api/interviews/7/responses`,
+    )
+    expect(JSON.parse(String(submitCall?.[1]?.body))).toMatchObject({
+      response_text: 'A list is mutable; a tuple is immutable.',
+    })
+  })
+
+  it('stops listening after three seconds without a result', async () => {
+    const recognitions = stubRecognition()
+    vi.stubGlobal('fetch', voiceFetch())
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+
+    act(() => {
+      vi.advanceTimersByTime(3001)
+    })
+
+    expect(recognitions[0].stop).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Speak your answer' })).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('shows the mapped message when the microphone is blocked', async () => {
+    const recognitions = stubRecognition()
+    vi.stubGlobal('fetch', voiceFetch())
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    act(() => {
+      recognitions[0].onerror?.({ error: 'not-allowed' })
+    })
+
+    expect(
+      await screen.findByText(
+        'Microphone access was blocked. Allow it in your browser, or type your answer.',
+      ),
+    ).toBeInTheDocument()
+
+    const textarea = screen.getByLabelText('Your answer')
+    fireEvent.change(textarea, { target: { value: 'Typed after denial.' } })
+    expect(textarea).toHaveValue('Typed after denial.')
+  })
+
+  it('falls back to typing when speech input is unsupported', async () => {
+    vi.stubGlobal('fetch', voiceFetch())
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    expect(
+      screen.getByText("Voice input isn't supported in this browser. Type your answer."),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Speak your answer' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Your answer')).toBeInTheDocument()
+  })
+
+  it('aborts recognition when the screen unmounts while listening', async () => {
+    const recognitions = stubRecognition()
+    vi.stubGlobal('fetch', voiceFetch())
+
+    const view = renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    view.unmount()
+
+    expect(recognitions[0].abort).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels interviewer speech before opening the microphone', async () => {
+    const speech = stubSpeech()
+    stubRecognition()
+    vi.stubGlobal('fetch', voiceFetch())
+
+    renderLive()
+
+    await waitFor(() => expect(speech.spoken).toHaveLength(1))
+    const before = speech.cancel.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+
+    expect(speech.cancel.mock.calls.length).toBeGreaterThan(before)
+    expect(screen.getByText('Speech is processed by your browser\'s speech service. Audio is not stored by this app.')).toBeInTheDocument()
+  })
+
+  it('shows no microphone control in text mode', async () => {
+    vi.stubGlobal(
+      'fetch',
+      liveFetch((url, method) => {
+        if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(SESSION)
+        if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+        if (url === `${API}/api/interviews/7/current-question`) return jsonResponse(QUESTION_1)
+        return null
+      }),
+    )
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Speak your answer' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/Speech is processed by your browser/)).not.toBeInTheDocument()
   })
 })

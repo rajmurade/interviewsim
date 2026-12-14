@@ -276,6 +276,30 @@ def test_empty_follow_up_falls_back_to_the_bank(client, db_session):
     assert db_session.get(Question, question["question_id"]).session_id is None
 
 
+def test_repeated_follow_up_text_falls_back_to_the_bank_and_still_completes(client, db_session):
+    fake = FakeLLM(
+        {**VALID_OUTPUT, "next_action": "follow_up", "follow_up_question": FOLLOW_UP_TEXT}
+    )
+    _use(fake)
+    session_id = _started_session(client)
+
+    _answer_and_evaluate(client, session_id)
+    first_follow_up = _current(client, session_id)
+    assert first_follow_up["question_text"] == FOLLOW_UP_TEXT
+
+    _answer_and_evaluate(client, session_id)
+    second = _current(client, session_id)
+
+    assert second["question_text"] != FOLLOW_UP_TEXT
+    assert db_session.get(Question, second["question_id"]).session_id is None
+
+    for _ in range(6):
+        _answer_and_evaluate(client, session_id)
+
+    session = client.get(f"/api/interviews/{session_id}").json()
+    assert session["status"] == "completed"
+
+
 def test_another_session_never_receives_a_generated_follow_up(client, db_session):
     fake = FakeLLM({**VALID_OUTPUT, "next_action": "follow_up", "follow_up_question": FOLLOW_UP_TEXT})
     _use(fake)

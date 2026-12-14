@@ -15,6 +15,24 @@ SCORE_COLUMNS = (
 FIXED_DIFFICULTIES = {"easy", "medium", "hard"}
 FOLLOW_UP_ACTIONS = {"follow_up", "clarify"}
 WEAK_TOPIC_THRESHOLD = 6.0
+TRAILING_PUNCTUATION = ".?!,;:"
+
+
+def _normalise_question(text: str) -> str:
+    return " ".join(text.lower().split()).rstrip(TRAILING_PUNCTUATION)
+
+
+def _asked_question_texts(db: Session, session: InterviewSession) -> list[str]:
+    """Every question this session has already seen: answered or generated."""
+    answered = db.scalars(
+        select(Question.question_text)
+        .join(Response, Response.question_id == Question.question_id)
+        .where(Response.session_id == session.session_id)
+    ).all()
+    generated = db.scalars(
+        select(Question.question_text).where(Question.session_id == session.session_id)
+    ).all()
+    return [*answered, *generated]
 
 
 def _mean_score(evaluation: Evaluation) -> float:
@@ -104,6 +122,15 @@ def _follow_up_question(db: Session, session: InterviewSession) -> Question | No
     )
     # An older verdict must not ask the same follow-up again after it was answered.
     if latest.response_id != newest_response_id:
+        return None
+
+    # A model can repeat an earlier question verbatim; the bank is a better
+    # source than replaying something the candidate already answered.
+    normalised = _normalise_question(text)
+    if any(
+        _normalise_question(asked) == normalised
+        for asked in _asked_question_texts(db, session)
+    ):
         return None
 
     answered = db.get(Response, latest.response_id)

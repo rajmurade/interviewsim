@@ -17,6 +17,11 @@ import {
   submitResponse,
 } from '../services/api'
 import { cancel as cancelSpeech, isSpeechSupported, speak } from '../services/speech'
+import {
+  isSpeechInputSupported,
+  start as startSpeechInput,
+  type SpeechInputHandle,
+} from '../services/speechInput'
 import { useInterviewStore } from '../stores/interviewStore'
 import type { InterviewSession } from '../types/api'
 
@@ -29,6 +34,23 @@ const AVATAR_LABELS: Record<AvatarState, string> = {
   speaking: 'Speaking',
   greeting: 'Greeting',
   waiting: 'Waiting',
+}
+
+function MicIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      className="h-4 w-4"
+    >
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  )
 }
 
 function readMuted(): boolean {
@@ -97,7 +119,15 @@ export function LiveInterview() {
   const [muted, setMuted] = useState(readMuted)
   const [speechBlocked, setSpeechBlocked] = useState(false)
   const [staleNotice, setStaleNotice] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [interimTranscript, setInterimTranscript] = useState('')
+  const [speechInputError, setSpeechInputError] = useState<string | null>(null)
   const speechRun = useRef(0)
+  const recognition = useRef<SpeechInputHandle | null>(null)
+  const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const wasListening = useRef(false)
+  const speechErrorShown = useRef(false)
+  const answerRef = useRef<HTMLTextAreaElement | null>(null)
 
   const runSpeech = useCallback(async (text: string) => {
     const run = ++speechRun.current
@@ -107,6 +137,74 @@ export function LiveInterview() {
     setSpeaking(false)
     if (result === 'blocked') setSpeechBlocked(true)
   }, [])
+
+  const finishListening = useCallback((focusAnswer: boolean) => {
+    recognition.current = null
+    if (silenceTimer.current !== null) {
+      clearTimeout(silenceTimer.current)
+      silenceTimer.current = null
+    }
+    if (!wasListening.current) return
+    wasListening.current = false
+    setListening(false)
+    setInterimTranscript('')
+    if (focusAnswer) answerRef.current?.focus()
+  }, [])
+
+  const stopListening = useCallback(
+    (focusAnswer = true) => {
+      recognition.current?.stop()
+      finishListening(focusAnswer)
+    },
+    [finishListening],
+  )
+
+  const resetSilenceTimer = useCallback(() => {
+    if (silenceTimer.current !== null) clearTimeout(silenceTimer.current)
+    silenceTimer.current = setTimeout(() => stopListening(), 3000)
+  }, [stopListening])
+
+  function startListening() {
+    if (listening || !isSpeechInputSupported()) return
+    setSpeechInputError(null)
+    setInterimTranscript('')
+    speechErrorShown.current = false
+    // The app must never hear its own interviewer.
+    speechRun.current += 1
+    cancelSpeech()
+    setSpeaking(false)
+    recognition.current = startSpeechInput({
+      lang: navigator.language || 'en-US',
+      onInterim: (text) => {
+        setInterimTranscript(text)
+        resetSilenceTimer()
+      },
+      onFinal: (text) => {
+        setAnswer((previous) => {
+          const joined =
+            previous.trim().length > 0 ? `${previous.trimEnd()} ${text}` : text
+          return joined.slice(0, 4000)
+        })
+        setInterimTranscript('')
+        resetSilenceTimer()
+      },
+      onError: (message) => {
+        speechErrorShown.current = true
+        setSpeechInputError(message)
+      },
+      onEnd: () => {
+        // The browser can end on its own (network drop, long silence). Say so
+        // rather than leaving a silent, unexplained stop; keep the transcript.
+        if (wasListening.current && !speechErrorShown.current) {
+          setSpeechInputError('Speech recognition stopped unexpectedly.')
+        }
+        finishListening(true)
+      },
+    })
+    wasListening.current = true
+    setListening(true)
+    resetSilenceTimer()
+  }
 
   useEffect(() => {
     let active = true
@@ -214,17 +312,35 @@ export function LiveInterview() {
   const questionId = currentQuestion?.question_id ?? null
   const questionText = currentQuestion?.question_text ?? ''
   useEffect(() => {
-    if (questionId === null || muted || !isSpeechSupported()) return
+    if (questionId === null || muted || listening || !isSpeechSupported()) return
     void runSpeech(questionText)
     return () => {
       speechRun.current += 1
       cancelSpeech()
       setSpeaking(false)
     }
-  }, [questionId, questionText, muted, runSpeech])
+  }, [questionId, questionText, muted, listening, runSpeech])
 
   // Leaving the screen must always stop the voice, even if nothing is being spoken.
   useEffect(() => cancelSpeech, [])
+
+  // Unmount is a route change: never leave the microphone open.
+  useEffect(
+    () => () => {
+      recognition.current?.abort()
+      recognition.current = null
+      if (silenceTimer.current !== null) clearTimeout(silenceTimer.current)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (completed) stopListening(false)
+  }, [completed, stopListening])
+
+  useEffect(() => {
+    if (listening && answer.length >= 4000) stopListening()
+  }, [answer.length, listening, stopListening])
 
   function toggleMuted() {
     const next = !muted
@@ -242,7 +358,7 @@ export function LiveInterview() {
   const avatarState = avatarStateFor({
     completed,
     pending,
-    listening: answerFocused,
+    listening: answerFocused || listening,
     speaking,
     greeting,
   })
@@ -253,6 +369,7 @@ export function LiveInterview() {
     try {
       const next = await getCurrentQuestion(sessionId)
       setCurrentQuestion(next)
+      setSpeechInputError(null)
       return false
     } catch (caught) {
       if (
@@ -271,6 +388,7 @@ export function LiveInterview() {
 
   async function handleSubmit() {
     if (!session || !currentQuestion || pending || answer.trim().length === 0) return
+    stopListening(false)
     setPending(true)
     setSubmitError(null)
     setStaleNotice(false)
@@ -307,7 +425,8 @@ export function LiveInterview() {
           } else {
             const completedNow = await loadServerQuestion(session.session_id)
             if (!completedNow) {
-              setAnswer('')
+              // Keep the typed text: it belonged to the earlier question, but
+              // discarding it would lose work the candidate can still reuse.
               setStaleNotice(true)
             }
             try {
@@ -447,7 +566,7 @@ export function LiveInterview() {
               <span className="text-sm text-paper">
                 {DIFFICULTY_LABELS[session?.difficulty ?? ''] ?? session?.difficulty ?? '—'}
                 {' · '}
-                {session?.mode === 'voice' ? 'Text mode (voice arrives later)' : 'Text mode'}
+                {session?.mode === 'voice' ? 'Voice mode' : 'Text mode'}
               </span>
             </div>
           </div>
@@ -501,11 +620,43 @@ export function LiveInterview() {
               ) : null}
 
               <div className="mt-8">
-                <label htmlFor="answer" className="text-sm font-medium text-paper">
-                  Your answer
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label htmlFor="answer" className="text-sm font-medium text-paper">
+                    Your answer
+                  </label>
+                  {session?.mode === 'voice' && isSpeechInputSupported() ? (
+                    <button
+                      type="button"
+                      aria-pressed={listening}
+                      onClick={() => {
+                        if (listening) stopListening()
+                        else startListening()
+                      }}
+                      className="inline-flex min-h-9 items-center gap-2 rounded-md bg-amber px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                    >
+                      <MicIcon />
+                      {listening ? 'Stop listening' : 'Speak your answer'}
+                    </button>
+                  ) : null}
+                </div>
+                {session?.mode === 'voice' && !isSpeechInputSupported() ? (
+                  <p className="mt-2 text-sm text-muted">
+                    Voice input isn't supported in this browser. Type your answer.
+                  </p>
+                ) : null}
+                {session?.mode === 'voice' ? (
+                  <p aria-live="polite" className="mt-2 min-h-5 text-sm text-muted">
+                    {interimTranscript || (listening ? 'Listening…' : '')}
+                  </p>
+                ) : null}
+                {speechInputError ? (
+                  <p role="alert" className="mt-2 text-sm text-amber">
+                    {speechInputError}
+                  </p>
+                ) : null}
                 <textarea
                   id="answer"
+                  ref={answerRef}
                   value={answer}
                   maxLength={4000}
                   rows={6}
@@ -533,6 +684,12 @@ export function LiveInterview() {
                     {pending ? 'Submitting…' : 'Submit answer'}
                   </Button>
                 </div>
+                {session?.mode === 'voice' ? (
+                  <p className="mt-2 text-xs text-muted">
+                    Speech is processed by your browser's speech service. Audio is not
+                    stored by this app.
+                  </p>
+                ) : null}
                 {submitError ? (
                   <p role="alert" className="mt-3 text-sm text-amber">
                     {submitError}
