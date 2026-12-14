@@ -1,5 +1,6 @@
 import { NavLink, Link, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
+import { LogoMark } from './LogoMark'
 import { useAuthStore } from '../stores/authStore'
 
 interface NavItem {
@@ -124,7 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           to="/"
           className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-base font-semibold tracking-tight text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
         >
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-amber shadow-[0_0_14px_rgba(59,130,246,0.8)]" />
+          <LogoMark size={28} />
           InterviewSim
         </Link>
         <nav aria-label="Main" className="flex flex-col gap-1">
@@ -153,7 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="InterviewSim home"
           className="flex h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
         >
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-amber shadow-[0_0_14px_rgba(59,130,246,0.8)]" />
+          <LogoMark size={28} />
           <span className="hidden sm:inline">InterviewSim</span>
         </Link>
         <nav aria-label="Main (compact)" className="flex flex-1 items-center justify-center gap-1 overflow-x-auto">

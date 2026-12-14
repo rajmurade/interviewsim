@@ -106,7 +106,10 @@ describe('Login', () => {
     expect(JSON.parse(window.localStorage.getItem('interviewsim.user') ?? '{}')).toMatchObject(
       { user_id: USER.user_id, email: USER.email },
     )
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    )
   })
 
   it('shows the error and stores nothing when credentials are wrong', async () => {
@@ -119,7 +122,7 @@ describe('Login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password')
     expect(window.localStorage.getItem('interviewsim.token')).toBeNull()
     expect(window.localStorage.getItem('interviewsim.user')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign In' })).toBeInTheDocument()
   })
 
   it('shows the backend-down error and stores no token when login rejects', async () => {
@@ -134,28 +137,27 @@ describe('Login', () => {
     ).toBeInTheDocument()
     expect(window.localStorage.getItem('interviewsim.token')).toBeNull()
     expect(window.localStorage.getItem('interviewsim.user')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign In' })).toBeInTheDocument()
   })
 
   it('shows a Sign in link when anonymous', async () => {
     stubFetch()
     renderApp('/')
 
-    const link = await screen.findByRole('link', { name: 'Sign in' })
+    const link = await screen.findByRole('link', { name: 'Sign In' })
     expect(link).toHaveAttribute('href', '/login')
   })
 
-  it('logs out and clears the stored account', async () => {
+  it('logs out from settings and clears the stored account', async () => {
     stubFetch()
     useAuthStore.getState().signIn('token-123', USER)
-    renderApp('/')
+    renderApp('/settings')
 
-    expect(await screen.findByText(USER.name)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    const logOut = await screen.findByRole('button', { name: 'Log out' })
+    fireEvent.click(logOut)
 
     expect(window.localStorage.getItem('interviewsim.token')).toBeNull()
     expect(window.localStorage.getItem('interviewsim.user')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
   })
 
   it('signs out when the signed-in performance request returns 401', async () => {

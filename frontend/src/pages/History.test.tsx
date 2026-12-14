@@ -267,17 +267,28 @@ describe('History', () => {
     expect(screen.queryByRole('link', { name: 'Start interview' })).not.toBeInTheDocument()
   })
 
-  it('puts a History link in the header on Home only', async () => {
+  it('shows the marketing nav on Home and not on app pages', async () => {
     stubFetch(PERFORMANCE, { sessions: [APP_SESSION] })
     window.history.pushState({}, '', '/')
     const view = render(<App />)
 
-    const link = await screen.findByRole('link', { name: 'History' })
-    expect(link).toHaveAttribute('href', '/history')
-    expect(screen.getByRole('link', { name: 'Start interview' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Features' })).toHaveAttribute(
+      'href',
+      '/#features',
+    )
+    expect(screen.getByRole('link', { name: 'How It Works' })).toHaveAttribute(
+      'href',
+      '/#how-it-works',
+    )
+    expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute(
+      'href',
+      '/#pricing',
+    )
+    expect(screen.getByRole('link', { name: 'Get Started' })).toHaveAttribute(
       'href',
       '/setup',
     )
+    expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument()
     view.unmount()
 
     resetHealthCache()
@@ -286,6 +297,6 @@ describe('History', () => {
     render(<App />)
 
     expect(await screen.findByText('Your progress')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Get Started' })).not.toBeInTheDocument()
   })
 })

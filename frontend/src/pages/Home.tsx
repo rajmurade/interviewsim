@@ -1,93 +1,87 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
-import { Skeleton } from '../components/UI/Skeleton'
-import { ApiError, getReport, listSessions } from '../services/api'
+import { LogoMark } from '../components/LogoMark'
+import { Card } from '../components/UI/Card'
+import { Waveform } from '../components/UI/Waveform'
+import { listSessions } from '../services/api'
 import type { InterviewSession } from '../types/api'
 
-const TYPE_LABELS: Record<string, string> = {
-  technical: 'Technical interview',
-  hr: 'HR interview',
-  behavioural: 'Behavioural interview',
-  coding: 'Coding interview',
-  mixed: 'Mixed interview',
-}
-
-const DIFFICULTY_LABELS: Record<string, string> = {
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-  adaptive: 'Adaptive',
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  created: 'Not started',
-  in_progress: 'In progress',
-  completed: 'Completed',
-}
+const highlights = [
+  {
+    label: '3D Virtual Interviewer',
+    text: 'Asks each interview question.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-5 w-5" aria-hidden="true">
+        <rect x="3.5" y="5" width="17" height="12" rx="3" />
+        <path d="M9 21h6M12 17v4" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Adaptive Questions',
+    text: 'Moves with your answers.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-5 w-5" aria-hidden="true">
+        <path d="M5 19V9M12 19V5M19 19v-6" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Detailed Analytics',
+    text: 'Scores on every answer.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-5 w-5" aria-hidden="true">
+        <path d="M4 19.5h16" strokeLinecap="round" />
+        <path d="m6 15 4-4 3 2.5 5-5.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Voice Interaction',
+    text: 'Speak or type your reply.',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-5 w-5" aria-hidden="true">
+        <rect x="9" y="3.5" width="6" height="11" rx="3" />
+        <path d="M6 11.5a6 6 0 0 0 12 0M12 17.5v3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+]
 
 const features = [
   {
-    title: 'Adaptive questions',
-    text: 'Follow-ups and difficulty move with your last answers, not a fixed script.',
+    title: 'Adaptive interviewing',
+    text: 'Questions and difficulty follow how you answer.',
   },
   {
-    title: 'Rubric-based evaluation',
-    text: 'Each answer is checked against expected concepts and scored on six dimensions.',
+    title: 'Rubric scoring across six dimensions',
+    text: 'Every answer is checked against the same rubric.',
   },
   {
     title: 'Per-topic report',
-    text: 'A closing report shows strong topics, weak topics and what to practise next.',
+    text: 'See strong topics and what to revise next.',
   },
 ]
 
 const steps = [
   {
-    title: 'Set up in seconds',
-    text: 'Choose a role, experience level, interview type and difficulty.',
+    title: 'Set up in six choices',
+    text: 'Role, level, type, difficulty, length and mode.',
   },
   {
-    title: 'Answer out loud or in text',
-    text: 'The interviewer asks one question at a time and follows your answers.',
+    title: 'Answer by typing or voice',
+    text: 'The interviewer asks one question at a time.',
   },
   {
-    title: 'Review your report',
-    text: 'See scores, strong topics and the weak areas worth another pass.',
+    title: 'Get a scored report',
+    text: 'Finish with scores and a per-topic breakdown.',
   },
 ]
 
-type ContinueProgress = { answered: number; planned: number }
-
-function formatDate(value: string | null): string {
-  if (!value) return '—'
-  const hasZone = /[zZ]|[+-]\d\d:\d\d$/.test(value)
-  const date = new Date(hasZone ? value : `${value}Z`)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
-function typeLabel(value: string): string {
-  return TYPE_LABELS[value] ?? value
-}
-
-function difficultyLabel(value: string): string {
-  return DIFFICULTY_LABELS[value] ?? value
-}
-
-function statusLabel(value: string): string {
-  return STATUS_LABELS[value] ?? value
-}
-
 export function Home() {
   const [sessions, setSessions] = useState<InterviewSession[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [authRequired, setAuthRequired] = useState(false)
-  const [progress, setProgress] = useState<ContinueProgress | null>(null)
-  const [progressError, setProgressError] = useState(false)
+  const [portraitFailed, setPortraitFailed] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -95,214 +89,157 @@ export function Home() {
       .then((loaded) => {
         if (active) setSessions(loaded)
       })
-      .catch((caught) => {
-        if (!active) return
-        if (caught instanceof ApiError && caught.status === 401) {
-          setAuthRequired(true)
-          return
-        }
-        setLoadError('Could not load your interviews.')
+      .catch(() => {
+        // Signed-out visitors still get the landing page; no resume link.
       })
     return () => {
       active = false
     }
   }, [])
 
-  const continueSession =
-    sessions?.find((session) => session.status === 'in_progress') ?? null
-  const continueId = continueSession?.session_id ?? null
-
-  useEffect(() => {
-    if (continueId === null) return
-    let active = true
-    getReport(continueId)
-      .then((report) => {
-        if (active) {
-          setProgress({
-            answered: report.overall.questions_answered,
-            planned: report.overall.questions_planned,
-          })
-          setProgressError(false)
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setProgress(null)
-          setProgressError(true)
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [continueId])
-
-  const recent = sessions?.slice(0, 5) ?? []
+  const continueId =
+    sessions?.find((session) => session.status === 'in_progress')?.session_id ?? null
 
   return (
-    <main className="mx-auto max-w-6xl px-6 pb-24 pt-20 sm:pt-28">
-      <OfflineBanner />
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
-        Practice interviews
-      </p>
-      <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight text-paper sm:text-6xl">
-        Interview practice that responds to how you answer.
-      </h1>
-      <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-        A text interview that adapts its questions, scores every answer against a
-        rubric, and ends with a per-topic report you can act on.
-      </p>
-
-      <div className="mt-10">
-        {authRequired ? (
-          <div className="rounded-md border border-line bg-panel p-6">
-            <p className="text-sm text-muted">Sign in to see your interviews.</p>
-            <Link
-              to="/login?next=/"
-              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-            >
-              Sign in
-            </Link>
-          </div>
-        ) : continueSession ? (
-          <section
-            aria-label="Continue interview"
-            className="flex flex-wrap items-end justify-between gap-6 rounded-md border border-line bg-panel p-6"
-          >
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber">
-                In progress
-              </p>
-              <p className="mt-2 text-lg font-semibold text-paper">
-                {typeLabel(continueSession.interview_type)} ·{' '}
-                {difficultyLabel(continueSession.difficulty)}
-              </p>
-              {progress ? (
-                <p className="mt-1 text-sm text-muted">
-                  {progress.answered} of {progress.planned} answered
-                </p>
-              ) : progressError ? (
-                <p className="mt-1 text-sm text-muted">Progress unavailable</p>
-              ) : (
-                <div role="status">
-                  <span className="sr-only">Loading progress</span>
-                  <Skeleton className="mt-2 h-4 w-40" />
-                </div>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to={`/interview/${continueSession.session_id}`}
-                className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-              >
-                Continue interview
-              </Link>
-              <Link
-                to="/setup"
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-line px-6 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-              >
-                Start new interview
-              </Link>
-            </div>
-          </section>
-        ) : (
-          <Link
-            to="/setup"
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-          >
-            Start interview
-          </Link>
-        )}
+    <main className="overflow-hidden pb-24">
+      <div className="mx-auto w-full max-w-6xl px-6 pt-6">
+        <OfflineBanner />
       </div>
 
-      {loadError ? (
-        <p role="alert" className="mt-4 text-sm text-amber">
-          {loadError}
-        </p>
-      ) : null}
-
-      {recent.length > 0 ? (
-        <section aria-labelledby="recent-heading" className="mt-16 border-t border-line pt-10">
-          <h2 id="recent-heading" className="text-lg font-semibold tracking-tight">
-            <Link
-              to="/history"
-              className="text-paper transition-colors duration-150 hover:text-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-            >
-              Recent interviews
-            </Link>
-          </h2>
-          <ul className="mt-4 divide-y divide-line">
-            {recent.map((session) => (
-              <li
-                key={session.session_id}
-                className="flex flex-wrap items-center justify-between gap-4 py-4"
+      <section className="relative">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-40 right-[-10%] h-[520px] w-[620px] rounded-full bg-amber/20 blur-[140px]"
+        />
+        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-6 pb-14 pt-16 lg:grid-cols-[55fr_45fr] lg:gap-16 lg:pb-20 lg:pt-24">
+          <div>
+            <h1 className="text-5xl font-semibold leading-[1.02] tracking-tight text-paper sm:text-6xl lg:text-7xl">
+              Interview<span className="text-amber">Sim</span>
+              <span className="mt-3 block text-3xl leading-[1.1] text-paper sm:text-4xl lg:text-[40px]">
+                Practice. Improve. Get Hired.
+              </span>
+            </h1>
+            <p className="mt-6 max-w-[46ch] text-base leading-relaxed text-muted sm:text-lg">
+              An AI-powered interview simulator with a 3D virtual interviewer, adaptive
+              questions, and detailed performance feedback.
+            </p>
+            <div className="mt-8 flex flex-col items-start gap-3">
+              <Link
+                to="/setup"
+                className="inline-flex min-h-12 items-center gap-2 rounded-full bg-amber px-6 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
               >
-                <div>
-                  <p className="text-sm font-medium text-paper">
-                    {typeLabel(session.interview_type)} ·{' '}
-                    {difficultyLabel(session.difficulty)}
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    {formatDate(session.started_at ?? session.completed_at)} ·{' '}
-                    {statusLabel(session.status)}
-                  </p>
-                </div>
-                <Link
-                  to={
-                    session.status === 'completed'
-                      ? `/report/${session.session_id}`
-                      : `/interview/${session.session_id}`
-                  }
-                  className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                Start Your Interview
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-4 w-4"
+                  aria-hidden="true"
                 >
-                  {session.status === 'completed' ? 'Report' : 'Continue'}
+                  <path d="M4 10h11M11 5.5 15.5 10 11 14.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </Link>
+              {continueId !== null ? (
+                <Link
+                  to={`/interview/${continueId}`}
+                  className="inline-flex min-h-11 items-center rounded-md px-1 text-sm font-medium text-muted underline-offset-4 transition-colors duration-150 hover:text-paper hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                >
+                  Continue your last interview
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+              ) : null}
+            </div>
+          </div>
+
+          <div className="relative">
+            <div className="overflow-hidden rounded-2xl border border-line bg-panel shadow-[0_0_90px_-24px_rgba(59,130,246,0.55)]">
+              <div className="h-[360px] w-full sm:h-[460px] lg:h-[520px]">
+                {portraitFailed ? (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-5 bg-panel-strong px-8 text-center">
+                    <LogoMark size={64} />
+                    <p className="text-sm text-muted">Your interviewer will appear here.</p>
+                  </div>
+                ) : (
+                  <img
+                    src="/avatars/interviewer-photo.jpg"
+                    alt="Virtual interviewer"
+                    className="h-full w-full object-cover object-top"
+                    onError={() => setPortraitFailed(true)}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-line bg-panel-strong/85 p-4 shadow-lg backdrop-blur sm:-left-6 sm:right-auto sm:max-w-[320px]">
+              <div className="flex items-center gap-3">
+                <Waveform active bars={7} />
+                <p className="text-sm leading-snug text-paper">
+                  Let&apos;s get you ready for your next interview!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="Highlights" className="border-y border-line bg-panel-strong/40">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-6 px-6 py-8 lg:grid-cols-4">
+          {highlights.map((item) => (
+            <div key={item.label} className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber/10 text-amber">
+                {item.icon}
+              </span>
+              <div>
+                <p className="text-[15px] font-semibold leading-tight text-paper">
+                  {item.label}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">{item.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <section
         id="features"
         aria-labelledby="features-heading"
-        className="mt-24 border-t border-line pt-10"
+        className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 pt-24"
       >
         <h2
           id="features-heading"
-          className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
+          className="text-2xl font-semibold tracking-tight text-paper sm:text-3xl"
         >
           Features
         </h2>
-        <ul className="mt-6 grid gap-10 sm:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {features.map((feature) => (
-            <li key={feature.title}>
-              <h3 className="text-sm font-semibold tracking-tight text-paper">
+            <Card key={feature.title} className="p-6">
+              <h3 className="text-base font-semibold tracking-tight text-paper">
                 {feature.title}
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">{feature.text}</p>
-            </li>
+            </Card>
           ))}
-        </ul>
+        </div>
       </section>
 
       <section
         id="how-it-works"
         aria-labelledby="how-heading"
-        className="mt-16 border-t border-line pt-10"
+        className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 pt-24"
       >
         <h2
           id="how-heading"
-          className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
+          className="text-2xl font-semibold tracking-tight text-paper sm:text-3xl"
         >
           How it works
         </h2>
-        <ol className="mt-6 grid gap-8 sm:grid-cols-3">
+        <ol className="mt-8 grid gap-8 sm:grid-cols-3">
           {steps.map((step, index) => (
             <li key={step.title}>
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-amber/40 bg-amber/10 text-sm font-semibold text-amber">
                 {index + 1}
               </span>
-              <h3 className="mt-3 text-sm font-semibold tracking-tight text-paper">
+              <h3 className="mt-3 text-base font-semibold tracking-tight text-paper">
                 {step.title}
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">{step.text}</p>
@@ -314,28 +251,20 @@ export function Home() {
       <section
         id="pricing"
         aria-labelledby="pricing-heading"
-        className="mt-16 border-t border-line pt-10"
+        className="mx-auto w-full max-w-6xl scroll-mt-24 px-6 pt-24"
       >
         <h2
           id="pricing-heading"
-          className="text-xs font-semibold uppercase tracking-[0.18em] text-muted"
+          className="text-2xl font-semibold tracking-tight text-paper sm:text-3xl"
         >
           Pricing
         </h2>
-        <div className="mt-6 rounded-2xl border border-line bg-panel p-6 sm:flex sm:items-center sm:justify-between sm:gap-8">
-          <div>
-            <p className="text-lg font-semibold text-paper">Free while in beta</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              Every interview, report and performance view is included. No card needed.
-            </p>
-          </div>
-          <Link
-            to="/setup"
-            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:mt-0 sm:shrink-0"
-          >
-            Start practising
-          </Link>
-        </div>
+        <Card glow className="mt-8 p-8 sm:flex sm:items-center sm:justify-between sm:gap-10">
+          <p className="text-4xl font-semibold tracking-tight text-paper">Free</p>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-muted sm:mt-0">
+            No account required to start. Sign in to keep your history.
+          </p>
+        </Card>
       </section>
     </main>
   )
