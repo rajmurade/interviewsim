@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { avatarStateFor } from '../avatar/state'
 import type { AvatarState } from '../avatar/state'
 import { Avatar } from '../components/Avatar/Avatar'
@@ -89,6 +89,7 @@ function formatTimer(totalSeconds: number): string {
 
 export function LiveInterview() {
   const { sessionId } = useParams<{ sessionId: string }>()
+  const location = useLocation()
   const id = Number(sessionId)
   const validId = Number.isInteger(id) && id > 0
 
@@ -110,6 +111,7 @@ export function LiveInterview() {
   const [answer, setAnswer] = useState('')
   const [completed, setCompleted] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [authRequired, setAuthRequired] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [questionsPlanned, setQuestionsPlanned] = useState<number | null>(null)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
@@ -224,6 +226,7 @@ export function LiveInterview() {
     setAnswer('')
     setCompleted(false)
     setLoadError(null)
+    setAuthRequired(false)
     setSubmitError(null)
     setQuestionsPlanned(null)
     setGreeting(true)
@@ -284,11 +287,14 @@ export function LiveInterview() {
           // A failed report call only costs the progress total; show "—".
         }
       } catch (caught) {
-        if (active) {
-          setLoadError(
-            caught instanceof ApiError ? caught.detail : 'Could not load the interview.',
-          )
+        if (!active) return
+        if (caught instanceof ApiError && caught.status === 401) {
+          setAuthRequired(true)
+          return
         }
+        setLoadError(
+          caught instanceof ApiError ? caught.detail : 'Could not load the interview.',
+        )
       }
     }
 
@@ -465,6 +471,34 @@ export function LiveInterview() {
     } finally {
       setPending(false)
     }
+  }
+
+  if (authRequired) {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-3xl flex-col justify-center px-6">
+        <OfflineBanner />
+        <h1 className="text-2xl font-semibold tracking-tight text-paper">
+          This interview could not be loaded
+        </h1>
+        <p role="alert" className="mt-3 text-sm text-muted">
+          Sign in to open this interview.
+        </p>
+        <div className="mt-8 flex gap-4">
+          <Link
+            to={`/login?next=${location.pathname}`}
+            className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Sign in
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center rounded-md border border-line px-5 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Home
+          </Link>
+        </div>
+      </main>
+    )
   }
 
   if (loadError) {

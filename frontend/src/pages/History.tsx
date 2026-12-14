@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { ProgressBar } from '../components/UI/ProgressBar'
-import { getMyPerformance, getPerformance } from '../services/api'
+import { ApiError, getMyPerformance, getPerformance } from '../services/api'
 import { useAuthStore } from '../stores/authStore'
 import type { Performance, PerformanceSession } from '../types/api'
 
@@ -80,17 +80,20 @@ export function History() {
     token: string | null
     data: Performance | null
     error: boolean
-  }>({ token, data: null, error: false })
+    authRequired: boolean
+  }>({ token, data: null, error: false, authRequired: false })
 
   useEffect(() => {
     let active = true
     const load = token ? getMyPerformance() : getPerformance()
     load
       .then((loaded) => {
-        if (active) setState({ token, data: loaded, error: false })
+        if (active) setState({ token, data: loaded, error: false, authRequired: false })
       })
-      .catch(() => {
-        if (active) setState({ token, data: null, error: true })
+      .catch((caught) => {
+        if (!active) return
+        const authRequired = caught instanceof ApiError && caught.status === 401
+        setState({ token, data: null, error: !authRequired, authRequired })
       })
     return () => {
       active = false
@@ -99,9 +102,10 @@ export function History() {
 
   // A token change invalidates the previous account's data before the new fetch lands.
   const current =
-    state.token === token ? state : { token, data: null, error: false }
+    state.token === token ? state : { token, data: null, error: false, authRequired: false }
   const data = current.data
   const loadError = current.error
+  const authRequired = current.authRequired
 
   const weakTopics =
     data?.topics.filter((topic) => data.weak_topics.includes(topic.topic)) ?? []
@@ -116,12 +120,24 @@ export function History() {
         Your progress
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-        {token
-          ? 'Your interviews and scores.'
-          : 'Every interview stored in this database. You are not signed in, so this is the shared local history. Sessions created before signing in are not linked to your account.'}
+        {authRequired
+          ? 'Your account keeps your interviews and scores.'
+          : token
+            ? 'Your interviews and scores.'
+            : 'Every interview stored in this database. You are not signed in, so this is the shared local history. Sessions created before signing in are not linked to your account.'}
       </p>
 
-      {loadError ? (
+      {authRequired ? (
+        <div className="mt-8 rounded-md border border-line bg-panel p-6">
+          <p className="text-sm text-muted">Sign in to see your interviews.</p>
+          <Link
+            to="/login?next=/history"
+            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Sign in
+          </Link>
+        </div>
+      ) : loadError ? (
         <p role="alert" className="mt-8 text-sm text-amber">
           Could not load your progress.
         </p>

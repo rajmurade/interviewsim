@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
 import { Field, selectClassName } from '../components/UI/Field'
@@ -95,6 +95,7 @@ export function InterviewSetup() {
   })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [authRequired, setAuthRequired] = useState(false)
 
   const valid =
     isJobRole(form.jobRole) &&
@@ -108,6 +109,7 @@ export function InterviewSetup() {
     if (!valid || pending || !isJobRole(form.jobRole)) return
     setPending(true)
     setError(null)
+    setAuthRequired(false)
     try {
       const session = await createSession({
         job_role: form.jobRole,
@@ -120,11 +122,15 @@ export function InterviewSetup() {
       await startSession(session.session_id)
       navigate(`/interview/${session.session_id}`)
     } catch (caught) {
-      setError(
-        caught instanceof ApiError
-          ? caught.detail
-          : 'Could not start the interview. Is the backend running?',
-      )
+      if (caught instanceof ApiError && caught.status === 401) {
+        setAuthRequired(true)
+      } else {
+        setError(
+          caught instanceof ApiError
+            ? caught.detail
+            : 'Could not start the interview. Is the backend running?',
+        )
+      }
     } finally {
       setPending(false)
     }
@@ -273,7 +279,19 @@ export function InterviewSetup() {
       </div>
 
       <div className="mt-10 flex flex-col gap-4 border-t border-line pt-8">
-        {error ? (
+        {authRequired ? (
+          <div className="flex flex-wrap items-center gap-4">
+            <p role="alert" className="text-sm text-amber">
+              Sign in to start an interview.
+            </p>
+            <Link
+              to="/login?next=/setup"
+              className="inline-flex min-h-9 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            >
+              Sign in
+            </Link>
+          </div>
+        ) : error ? (
           <p role="alert" className="text-sm text-amber">
             {error}
           </p>

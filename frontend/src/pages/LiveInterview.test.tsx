@@ -431,6 +431,28 @@ describe('LiveInterview', () => {
     expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
   })
 
+  it('asks signed-out visitors to sign in to open the interview', async () => {
+    vi.stubGlobal(
+      'fetch',
+      liveFetch((url, method) => {
+        if (url === `${API}/health`) return jsonResponse({ status: 'ok', llm_configured: true })
+        if (url === `${API}/api/interviews/7` && method === 'GET') {
+          return jsonResponse({ detail: 'Authentication required' }, 401)
+        }
+        return null
+      }),
+    )
+
+    renderLive()
+
+    expect(await screen.findByText('Sign in to open this interview.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login?next=/interview/7',
+    )
+    expect(screen.queryByText('Could not load the interview.')).not.toBeInTheDocument()
+  })
+
   it('does not speak the question when muted', async () => {
     localStorage.setItem('interviewsim.muted', 'true')
     const speech = stubSpeech()

@@ -166,4 +166,29 @@ describe('Home', () => {
     fireEvent.click(start)
     expect(await screen.findByText('setup route')).toBeInTheDocument()
   })
+
+  it('asks signed-out visitors to sign in instead of showing a load error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
+        if (input === `${API}/api/interviews`) {
+          return jsonResponse({ detail: 'Authentication required' }, 401)
+        }
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    renderHome()
+
+    expect(await screen.findByText('Sign in to see your interviews.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login?next=/',
+    )
+    expect(screen.queryByRole('link', { name: 'Start interview' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Could not load your interviews.')).not.toBeInTheDocument()
+  })
 })

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
-import { getReport, listSessions } from '../services/api'
+import { ApiError, getReport, listSessions } from '../services/api'
 import type { InterviewSession } from '../types/api'
 
 const TYPE_LABELS: Record<string, string> = {
@@ -69,6 +69,7 @@ function statusLabel(value: string): string {
 export function Home() {
   const [sessions, setSessions] = useState<InterviewSession[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [authRequired, setAuthRequired] = useState(false)
   const [progress, setProgress] = useState<ContinueProgress | null>(null)
   const [progressError, setProgressError] = useState(false)
 
@@ -78,8 +79,13 @@ export function Home() {
       .then((loaded) => {
         if (active) setSessions(loaded)
       })
-      .catch(() => {
-        if (active) setLoadError('Could not load your interviews.')
+      .catch((caught) => {
+        if (!active) return
+        if (caught instanceof ApiError && caught.status === 401) {
+          setAuthRequired(true)
+          return
+        }
+        setLoadError('Could not load your interviews.')
       })
     return () => {
       active = false
@@ -131,7 +137,17 @@ export function Home() {
       </p>
 
       <div className="mt-10">
-        {continueSession ? (
+        {authRequired ? (
+          <div className="rounded-md border border-line bg-panel p-6">
+            <p className="text-sm text-muted">Sign in to see your interviews.</p>
+            <Link
+              to="/login?next=/"
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            >
+              Sign in
+            </Link>
+          </div>
+        ) : continueSession ? (
           <section
             aria-label="Continue interview"
             className="flex flex-wrap items-end justify-between gap-6 rounded-md border border-line bg-panel p-6"

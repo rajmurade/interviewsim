@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { OFFLINE_EXPLANATION, OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
 import {
@@ -25,10 +25,12 @@ function formatScore(value: number): string {
 
 export function InterviewReport() {
   const { sessionId } = useParams<{ sessionId: string }>()
+  const location = useLocation()
   const id = Number(sessionId)
   const navigate = useNavigate()
   const [report, setReport] = useState<Report | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [authRequired, setAuthRequired] = useState(false)
   const [retryPending, setRetryPending] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -44,9 +46,12 @@ export function InterviewReport() {
         const loaded = await getReport(id)
         if (active) setReport(loaded)
       } catch (caught) {
-        if (active) {
-          setError(caught instanceof ApiError ? caught.detail : 'Could not load the report.')
+        if (!active) return
+        if (caught instanceof ApiError && caught.status === 401) {
+          setAuthRequired(true)
+          return
         }
+        setError(caught instanceof ApiError ? caught.detail : 'Could not load the report.')
       }
     }
     void load()
@@ -78,6 +83,34 @@ export function InterviewReport() {
     } finally {
       setRetryPending(false)
     }
+  }
+
+  if (authRequired) {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-3xl flex-col justify-center px-6">
+        <OfflineBanner />
+        <h1 className="text-2xl font-semibold tracking-tight text-paper">
+          Report unavailable
+        </h1>
+        <p role="alert" className="mt-3 text-sm text-muted">
+          Sign in to open this interview.
+        </p>
+        <div className="mt-8 flex gap-4">
+          <Link
+            to={`/login?next=${location.pathname}`}
+            className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Sign in
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center rounded-md border border-line px-5 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            Home
+          </Link>
+        </div>
+      </main>
+    )
   }
 
   if (error) {

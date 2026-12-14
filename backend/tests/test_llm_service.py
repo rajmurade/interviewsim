@@ -5,7 +5,7 @@ from app.services.llm_service import LLMError, OpenRouterLLMClient
 
 
 def test_llm_error_does_not_leak_the_api_key(monkeypatch):
-    key = "sk-secret-test-key-123456"
+    key = "test-key-not-a-real-secret-123456"
 
     def boom(*_args, **_kwargs):
         raise httpx.ConnectError(f"connection failed with {key}")

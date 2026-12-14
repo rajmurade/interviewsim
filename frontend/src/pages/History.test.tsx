@@ -198,6 +198,31 @@ describe('History', () => {
     expect(await screen.findByText('Could not load your progress.')).toBeInTheDocument()
   })
 
+  it('asks signed-out visitors to sign in instead of showing a load error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
+        if (input === `${API}/api/performance`) {
+          return jsonResponse({ detail: 'Authentication required' }, 401)
+        }
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    renderHistory()
+
+    expect(await screen.findByText('Sign in to see your interviews.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login?next=/history',
+    )
+    expect(screen.queryByText('Could not load your progress.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start interview' })).not.toBeInTheDocument()
+  })
+
   it('puts a History link in the header on Home only', async () => {
     stubFetch(PERFORMANCE, { sessions: [APP_SESSION] })
     window.history.pushState({}, '', '/')

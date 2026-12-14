@@ -35,7 +35,8 @@ Return only a JSON object with exactly this shape:
   "follow_up_question": "..." or null,
   "feedback": "..."
 }
-All six scores are integers from 0 to 10. Do not add an overall score."""
+All six scores are integers from 0 to 10. Do not add an overall score.
+Return at most 12 items in each concept list, each under 200 characters."""
 
 
 def _user_prompt(question: Question, session: InterviewSession, answer: str) -> str:

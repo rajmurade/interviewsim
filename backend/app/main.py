@@ -12,7 +12,7 @@ from app.api.performance import router as performance_router
 from app.api.questions import router as questions_router
 from app.api.reports import router as reports_router
 from app.api.responses import router as responses_router
-from app.core.config import DEFAULT_AUTH_SECRET, settings
+from app.core.config import DEFAULT_AUTH_SECRET, deployment_secret_error, settings
 from app.database import models  # noqa: F401  (registers tables on Base.metadata)
 from app.database.db import Base, SessionLocal, engine
 from app.database.models import Question
@@ -29,6 +29,9 @@ if settings.AUTH_SECRET == DEFAULT_AUTH_SECRET:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    problem = deployment_secret_error(settings.AUTH_SECRET, settings.ALLOW_ANONYMOUS)
+    if problem is not None:
+        raise RuntimeError(problem)
     # shortcut: create_all instead of migrations, add Alembic when the schema stabilizes
     Base.metadata.create_all(bind=engine)
     # create_all cannot add a constraint to an existing table, so back the

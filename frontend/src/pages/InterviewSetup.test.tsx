@@ -102,4 +102,41 @@ describe('InterviewSetup', () => {
     expect(screen.getByLabelText('Job role')).toHaveValue('python')
     expect(screen.getByRole('button', { name: 'Start interview' })).toBeEnabled()
   })
+
+  it('asks signed-out visitors to sign in and keeps the form values', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
+        if (input === `${API}/api/interviews`) {
+          return jsonResponse({ detail: 'Authentication required' }, 401)
+        }
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    render(
+      <MemoryRouter initialEntries={['/setup']}>
+        <Routes>
+          <Route path="/setup" element={<InterviewSetup />} />
+          <Route path="/interview/:sessionId" element={<div>live interview route</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText('Job role'), { target: { value: 'python' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start interview' }))
+
+    expect(await screen.findByText('Sign in to start an interview.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login?next=/setup',
+    )
+    expect(screen.getByLabelText('Job role')).toHaveValue('python')
+    expect(
+      screen.queryByText('Could not start the interview. Is the backend running?'),
+    ).not.toBeInTheDocument()
+  })
 })
