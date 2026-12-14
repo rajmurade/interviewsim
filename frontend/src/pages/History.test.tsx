@@ -1,0 +1,222 @@
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
+import { resetHealthCache } from '../hooks/useLlmConfigured'
+import { History } from '../pages/History'
+import { jsonResponse } from '../test/http'
+import type { InterviewSession, Performance } from '../types/api'
+
+const API = 'http://localhost:8000'
+
+const PERFORMANCE: Performance = {
+  totals: {
+    sessions: 2,
+    completed: 1,
+    in_progress: 1,
+    answers: 4,
+    evaluated: 4,
+  },
+  overall_average: 6.0,
+  topics: [
+    { topic: 'python', answers: 2, avg: 8.0 },
+    { topic: 'sql', answers: 2, avg: 4.0 },
+  ],
+  strong_topics: ['python'],
+  weak_topics: ['sql'],
+  sessions: [
+    {
+      session_id: 2,
+      interview_type: 'technical',
+      difficulty: 'hard',
+      status: 'in_progress',
+      date: '2026-12-14T05:14:12Z',
+      answered: 2,
+      planned: 5,
+      evaluated: 2,
+      average: 6.0,
+    },
+    {
+      session_id: 1,
+      interview_type: 'hr',
+      difficulty: 'easy',
+      status: 'completed',
+      date: '2026-12-13T05:14:12Z',
+      answered: 2,
+      planned: 8,
+      evaluated: 2,
+      average: 6.0,
+    },
+  ],
+}
+
+const UNEVALUATED: Performance = {
+  ...PERFORMANCE,
+  overall_average: null,
+  topics: [],
+  strong_topics: [],
+  weak_topics: [],
+  totals: { ...PERFORMANCE.totals, evaluated: 0 },
+  sessions: PERFORMANCE.sessions.map((session) => ({
+    ...session,
+    evaluated: 0,
+    average: null,
+  })),
+}
+
+const EMPTY: Performance = {
+  totals: { sessions: 0, completed: 0, in_progress: 0, answers: 0, evaluated: 0 },
+  overall_average: null,
+  topics: [],
+  strong_topics: [],
+  weak_topics: [],
+  sessions: [],
+}
+
+const APP_SESSION: InterviewSession = {
+  session_id: 3,
+  user_id: null,
+  job_role: 'python',
+  experience_level: 'beginner',
+  interview_type: 'technical',
+  difficulty: 'easy',
+  duration: 10,
+  mode: 'text',
+  status: 'in_progress',
+  started_at: '2026-01-01T10:00:00',
+  completed_at: null,
+}
+
+function stubFetch(
+  performance: Performance | null,
+  options: { failPerformance?: boolean; sessions?: InterviewSession[] } = {},
+) {
+  const fetchMock = vi.fn(async (input: string) => {
+    if (input === `${API}/health`) {
+      return jsonResponse({ status: 'ok', llm_configured: true })
+    }
+    if (input === `${API}/api/performance`) {
+      if (options.failPerformance || performance === null) {
+        return jsonResponse({ detail: 'boom' }, 500)
+      }
+      return jsonResponse(performance)
+    }
+    if (input === `${API}/api/interviews`) {
+      return jsonResponse(options.sessions ?? [])
+    }
+    throw new Error(`unexpected request ${input}`)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function renderHistory() {
+  return render(
+    <MemoryRouter>
+      <History />
+    </MemoryRouter>,
+  )
+}
+
+function tile(label: string): HTMLElement {
+  const node = screen.getByText(label).closest('div')
+  if (node === null) throw new Error(`no tile for ${label}`)
+  return node
+}
+
+beforeEach(() => {
+  resetHealthCache()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  window.history.pushState({}, '', '/')
+})
+
+describe('History', () => {
+  it('renders summary tiles and topic bars from the aggregate', async () => {
+    stubFetch(PERFORMANCE)
+
+    renderHistory()
+
+    expect(await screen.findByText('Your progress')).toBeInTheDocument()
+    expect(within(tile('Interviews completed')).getByText('1')).toBeInTheDocument()
+    expect(within(tile('Answers evaluated')).getByText('4')).toBeInTheDocument()
+    expect(within(tile('Overall average')).getByText('6.0')).toBeInTheDocument()
+    expect(within(tile('Weakest topic')).getByText('sql')).toBeInTheDocument()
+
+    const bar = screen.getByRole('progressbar', { name: 'python average' })
+    expect(bar).toHaveAttribute('aria-valuenow', '8')
+    expect(bar.firstElementChild).toHaveStyle({ width: '80%' })
+
+    expect(screen.getByText('Revise sql: 2 answers averaging 4.0/10.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Report' })).toHaveAttribute(
+      'href',
+      '/report/1',
+    )
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute(
+      'href',
+      '/interview/2',
+    )
+  })
+
+  it('keeps the empty averages and explains when nothing was evaluated', async () => {
+    stubFetch(UNEVALUATED)
+
+    renderHistory()
+
+    expect(
+      await screen.findByText(
+        'No answers have been evaluated yet, so averages and topic scores are empty.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(tile('Overall average')).getByText('—')).toBeInTheDocument()
+    expect(within(tile('Weakest topic')).getByText('—')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Not evaluated')).toHaveLength(2)
+  })
+
+  it('offers the start CTA when there are no sessions', async () => {
+    stubFetch(EMPTY)
+
+    renderHistory()
+
+    expect(
+      await screen.findByText('No interviews yet. Start one to see your progress.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start interview' })).toHaveAttribute(
+      'href',
+      '/setup',
+    )
+  })
+
+  it('shows a load error when the aggregate cannot be fetched', async () => {
+    stubFetch(PERFORMANCE, { failPerformance: true })
+
+    renderHistory()
+
+    expect(await screen.findByText('Could not load your progress.')).toBeInTheDocument()
+  })
+
+  it('puts a History link in the header on Home only', async () => {
+    stubFetch(PERFORMANCE, { sessions: [APP_SESSION] })
+    window.history.pushState({}, '', '/')
+    const view = render(<App />)
+
+    const link = await screen.findByRole('link', { name: 'History' })
+    expect(link).toHaveAttribute('href', '/history')
+    expect(screen.getByRole('link', { name: 'Start interview' })).toHaveAttribute(
+      'href',
+      '/setup',
+    )
+    view.unmount()
+
+    resetHealthCache()
+    stubFetch(PERFORMANCE)
+    window.history.pushState({}, '', '/history')
+    render(<App />)
+
+    expect(await screen.findByText('Your progress')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'History' })).not.toBeInTheDocument()
+  })
+})

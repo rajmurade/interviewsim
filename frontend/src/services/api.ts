@@ -3,6 +3,7 @@ import type {
   Health,
   InterviewSession,
   InterviewSessionCreate,
+  Performance,
   QuestionPublic,
   Report,
   ResponseSubmitResult,
@@ -108,4 +109,8 @@ export function evaluateResponse(responseId: number): Promise<Evaluation> {
 
 export function getReport(sessionId: number): Promise<Report> {
   return request(`/api/interviews/${sessionId}/report`)
+}
+
+export function getPerformance(): Promise<Performance> {
+  return request('/api/performance')
 }

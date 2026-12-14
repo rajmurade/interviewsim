@@ -157,3 +157,38 @@ export interface Report {
   recommended_practice: string[]
   disclaimer: string
 }
+
+export interface PerformanceTotals {
+  sessions: number
+  completed: number
+  in_progress: number
+  answers: number
+  evaluated: number
+}
+
+export interface PerformanceTopic {
+  topic: string
+  answers: number
+  avg: number
+}
+
+export interface PerformanceSession {
+  session_id: number
+  interview_type: string
+  difficulty: string
+  status: string
+  date: string | null
+  answered: number
+  planned: number
+  evaluated: number
+  average: number | null
+}
+
+export interface Performance {
+  totals: PerformanceTotals
+  overall_average: number | null
+  topics: PerformanceTopic[]
+  strong_topics: string[]
+  weak_topics: string[]
+  sessions: PerformanceSession[]
+}

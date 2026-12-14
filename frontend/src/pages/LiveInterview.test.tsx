@@ -609,4 +609,41 @@ describe('LiveInterview', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/Speech is processed by your browser/)).not.toBeInTheDocument()
   })
+
+  it('stays idle and shows a message when recognition cannot start', async () => {
+    class BrokenRecognition {
+      continuous = false
+      interimResults = false
+      lang = ''
+      maxAlternatives = 0
+      onresult = null
+      onerror = null
+      onend = null
+      start = vi.fn(() => {
+        throw new Error('boom')
+      })
+      stop = vi.fn()
+      abort = vi.fn()
+    }
+
+    vi.stubGlobal('SpeechRecognition', BrokenRecognition)
+    vi.stubGlobal('fetch', voiceFetch())
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+
+    expect(
+      await screen.findByText('Speech recognition could not start. Type your answer.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Stop listening' }),
+    ).not.toBeInTheDocument()
+
+    const textarea = screen.getByLabelText('Your answer')
+    fireEvent.change(textarea, { target: { value: 'Typed instead.' } })
+    expect(textarea).toHaveValue('Typed instead.')
+    expect(screen.getByRole('button', { name: 'Submit answer' })).toBeEnabled()
+  })
 })

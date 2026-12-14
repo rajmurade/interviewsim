@@ -173,34 +173,46 @@ export function LiveInterview() {
     speechRun.current += 1
     cancelSpeech()
     setSpeaking(false)
-    recognition.current = startSpeechInput({
-      lang: navigator.language || 'en-US',
-      onInterim: (text) => {
-        setInterimTranscript(text)
-        resetSilenceTimer()
-      },
-      onFinal: (text) => {
-        setAnswer((previous) => {
-          const joined =
-            previous.trim().length > 0 ? `${previous.trimEnd()} ${text}` : text
-          return joined.slice(0, 4000)
-        })
-        setInterimTranscript('')
-        resetSilenceTimer()
-      },
-      onError: (message) => {
-        speechErrorShown.current = true
-        setSpeechInputError(message)
-      },
-      onEnd: () => {
-        // The browser can end on its own (network drop, long silence). Say so
-        // rather than leaving a silent, unexplained stop; keep the transcript.
-        if (wasListening.current && !speechErrorShown.current) {
-          setSpeechInputError('Speech recognition stopped unexpectedly.')
-        }
-        finishListening(true)
-      },
-    })
+    let handle: SpeechInputHandle
+    try {
+      handle = startSpeechInput({
+        lang: navigator.language || 'en-US',
+        onInterim: (text) => {
+          setInterimTranscript(text)
+          resetSilenceTimer()
+        },
+        onFinal: (text) => {
+          setAnswer((previous) => {
+            const joined =
+              previous.trim().length > 0 ? `${previous.trimEnd()} ${text}` : text
+            return joined.slice(0, 4000)
+          })
+          setInterimTranscript('')
+          resetSilenceTimer()
+        },
+        onError: (message) => {
+          speechErrorShown.current = true
+          setSpeechInputError(message)
+        },
+        onEnd: () => {
+          // The browser can end on its own (network drop, long silence). Say so
+          // rather than leaving a silent, unexplained stop; keep the transcript.
+          if (wasListening.current && !speechErrorShown.current) {
+            setSpeechInputError('Speech recognition stopped unexpectedly.')
+          }
+          finishListening(true)
+        },
+      })
+    } catch {
+      // The page must never think the mic is on when it never started.
+      recognition.current = null
+      wasListening.current = false
+      setListening(false)
+      setInterimTranscript('')
+      setSpeechInputError('Speech recognition could not start. Type your answer.')
+      return
+    }
+    recognition.current = handle
     wasListening.current = true
     setListening(true)
     resetSilenceTimer()

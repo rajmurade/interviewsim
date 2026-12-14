@@ -185,11 +185,13 @@ export function Home() {
 
       {recent.length > 0 ? (
         <section aria-labelledby="recent-heading" className="mt-16 border-t border-line pt-10">
-          <h2
-            id="recent-heading"
-            className="text-lg font-semibold tracking-tight text-paper"
-          >
-            Recent interviews
+          <h2 id="recent-heading" className="text-lg font-semibold tracking-tight">
+            <Link
+              to="/history"
+              className="text-paper transition-colors duration-150 hover:text-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            >
+              Recent interviews
+            </Link>
           </h2>
           <ul className="mt-4 divide-y divide-line">
             {recent.map((session) => (

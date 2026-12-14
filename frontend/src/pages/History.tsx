@@ -1,0 +1,254 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { OfflineBanner } from '../components/OfflineBanner'
+import { ProgressBar } from '../components/UI/ProgressBar'
+import { getPerformance } from '../services/api'
+import type { Performance, PerformanceSession } from '../types/api'
+
+const TYPE_LABELS: Record<string, string> = {
+  technical: 'Technical interview',
+  hr: 'HR interview',
+  behavioural: 'Behavioural interview',
+  coding: 'Coding interview',
+  mixed: 'Mixed interview',
+}
+
+const DIFFICULTY_LABELS: Record<string, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+  adaptive: 'Adaptive',
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  created: 'Not started',
+  in_progress: 'In progress',
+  completed: 'Completed',
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return 'Not started'
+  const hasZone = /[zZ]|[+-]\d\d:\d\d$/.test(value)
+  const date = new Date(hasZone ? value : `${value}Z`)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+function typeLabel(value: string): string {
+  return TYPE_LABELS[value] ?? value
+}
+
+function difficultyLabel(value: string): string {
+  return DIFFICULTY_LABELS[value] ?? value
+}
+
+function statusLabel(value: string): string {
+  return STATUS_LABELS[value] ?? value
+}
+
+function average(value: number | null): string {
+  return value === null ? '—' : value.toFixed(1)
+}
+
+function Tile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md border border-line bg-panel p-5">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
+        {label}
+      </p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-paper">{value}</p>
+    </div>
+  )
+}
+
+function sessionMeta(session: PerformanceSession): string {
+  return [
+    formatDate(session.date),
+    statusLabel(session.status),
+    `${session.answered} / ${session.planned} answered`,
+  ].join(' · ')
+}
+
+export function History() {
+  const [data, setData] = useState<Performance | null>(null)
+  const [loadError, setLoadError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getPerformance()
+      .then((loaded) => {
+        if (active) setData(loaded)
+      })
+      .catch(() => {
+        if (active) setLoadError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const weakTopics =
+    data?.topics.filter((topic) => data.weak_topics.includes(topic.topic)) ?? []
+
+  return (
+    <main className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-20">
+      <OfflineBanner />
+      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
+        History
+      </p>
+      <h1 className="mt-4 text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
+        Your progress
+      </h1>
+      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+        Every interview stored in this database. You are not signed in, so this is
+        the shared local history.
+      </p>
+
+      {loadError ? (
+        <p role="alert" className="mt-8 text-sm text-amber">
+          Could not load your progress.
+        </p>
+      ) : data === null ? (
+        <p className="mt-8 text-sm text-muted">Loading your progress…</p>
+      ) : (
+        <>
+          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Tile label="Interviews completed" value={String(data.totals.completed)} />
+            <Tile label="Answers evaluated" value={String(data.totals.evaluated)} />
+            <Tile label="Overall average" value={average(data.overall_average)} />
+            <Tile label="Weakest topic" value={data.weak_topics[0] ?? '—'} />
+          </div>
+
+          {data.totals.sessions === 0 ? (
+            <div className="mt-10 rounded-md border border-line bg-panel p-6">
+              <p className="text-sm text-muted">
+                No interviews yet. Start one to see your progress.
+              </p>
+              <Link
+                to="/setup"
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-amber px-6 text-sm font-semibold tracking-tight text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              >
+                Start interview
+              </Link>
+            </div>
+          ) : (
+            <>
+              {data.totals.evaluated === 0 ? (
+                <p className="mt-8 text-sm text-muted">
+                  No answers have been evaluated yet, so averages and topic scores
+                  are empty.
+                </p>
+              ) : null}
+
+              {data.topics.length > 0 ? (
+                <section
+                  aria-labelledby="topics-heading"
+                  className="mt-12 border-t border-line pt-8"
+                >
+                  <h2
+                    id="topics-heading"
+                    className="text-lg font-semibold tracking-tight text-paper"
+                  >
+                    Topic performance
+                  </h2>
+                  <ul className="mt-4 space-y-5">
+                    {data.topics.map((topic) => (
+                      <li key={topic.topic}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="text-sm font-medium text-paper">
+                            {topic.topic.replaceAll('_', ' ')}
+                          </span>
+                          <span className="text-xs text-muted">
+                            {topic.answers} {topic.answers === 1 ? 'answer' : 'answers'} ·{' '}
+                            {topic.avg.toFixed(1)}/10
+                          </span>
+                        </div>
+                        <div className="mt-2">
+                          <ProgressBar
+                            value={topic.avg}
+                            max={10}
+                            label={`${topic.topic} average`}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              <section
+                aria-labelledby="interviews-heading"
+                className="mt-12 border-t border-line pt-8"
+              >
+                <h2
+                  id="interviews-heading"
+                  className="text-lg font-semibold tracking-tight text-paper"
+                >
+                  All interviews
+                </h2>
+                <ul className="mt-4 divide-y divide-line">
+                  {data.sessions.map((session) => (
+                    <li
+                      key={session.session_id}
+                      className="flex flex-wrap items-center justify-between gap-4 py-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-paper">
+                          {typeLabel(session.interview_type)} ·{' '}
+                          {difficultyLabel(session.difficulty)}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">{sessionMeta(session)}</p>
+                        <p className="mt-1 text-xs text-muted">
+                          {session.average === null
+                            ? 'Not evaluated'
+                            : `${session.average.toFixed(1)}/10`}
+                        </p>
+                      </div>
+                      <Link
+                        to={
+                          session.status === 'completed'
+                            ? `/report/${session.session_id}`
+                            : `/interview/${session.session_id}`
+                        }
+                        className="inline-flex min-h-9 items-center rounded-md border border-line px-4 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                      >
+                        {session.status === 'completed' ? 'Report' : 'Continue'}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {weakTopics.length > 0 ? (
+                <section
+                  aria-labelledby="practice-heading"
+                  className="mt-12 border-t border-line pt-8"
+                >
+                  <h2
+                    id="practice-heading"
+                    className="text-lg font-semibold tracking-tight text-paper"
+                  >
+                    Recommended practice
+                  </h2>
+                  <ul className="mt-3 space-y-2">
+                    {weakTopics.map((topic) => (
+                      <li key={topic.topic} className="text-sm leading-relaxed text-muted">
+                        Revise {topic.topic.replaceAll('_', ' ')}: {topic.answers}{' '}
+                        {topic.answers === 1 ? 'answer' : 'answers'} averaging{' '}
+                        {topic.avg.toFixed(1)}/10.
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+            </>
+          )}
+        </>
+      )}
+    </main>
+  )
+}
