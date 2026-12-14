@@ -555,7 +555,6 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    expect(screen.getByText('Easy · Voice')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
 
     const recognition = recognitions[0]

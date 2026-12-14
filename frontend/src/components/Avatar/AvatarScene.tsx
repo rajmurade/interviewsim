@@ -82,8 +82,8 @@ function InterviewerModel({ url, state, onFail }: AvatarSceneProps) {
       vrm.scene.updateMatrixWorld(true)
       headY = new THREE.Vector3().setFromMatrixPosition(head.matrixWorld).y
     }
-    camera.position.set(0, headY + 0.02, 1.55)
-    camera.lookAt(0, headY - 0.17, 0)
+    camera.position.set(0, headY + 0.02, 1.35)
+    camera.lookAt(0, headY - 0.1, 0)
     camera.updateProjectionMatrix()
   }, [vrm, camera])
 
@@ -159,7 +159,7 @@ export default function AvatarScene({ url, state, onFail }: AvatarSceneProps) {
     <Canvas
       frameloop={hidden ? 'never' : 'always'}
       dpr={[1, 2]}
-      camera={{ fov: 30, position: [0, 1.4, 1.55], near: 0.05, far: 10 }}
+      camera={{ fov: 30, position: [0, 1.4, 1.35], near: 0.05, far: 10 }}
       gl={{ antialias: true, alpha: true }}
       style={{ width: '100%', height: '100%' }}
     >

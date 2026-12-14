@@ -61,6 +61,18 @@ function statusLabel(value: string): string {
   return STATUS_LABELS[value] ?? value
 }
 
+const TOPIC_LABELS: Record<string, string> = {
+  oop: 'OOP',
+  apis: 'APIs',
+}
+
+function topicLabel(value: string): string {
+  const known = TOPIC_LABELS[value]
+  if (known) return known
+  const spaced = value.replaceAll('_', ' ')
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
 function average(value: number | null): string {
   return value === null ? '—' : value.toFixed(1)
 }
@@ -164,7 +176,10 @@ export function History() {
             <Tile label="Interviews completed" value={String(data.totals.completed)} />
             <Tile label="Answers evaluated" value={String(data.totals.evaluated)} />
             <Tile label="Overall average" value={average(data.overall_average)} />
-            <Tile label="Weakest topic" value={data.weak_topics[0] ?? '—'} />
+            <Tile
+              label="Weakest topic"
+              value={data.weak_topics[0] ? topicLabel(data.weak_topics[0]) : '—'}
+            />
           </div>
 
           {data.totals.sessions === 0 ? (
@@ -204,7 +219,7 @@ export function History() {
                       <li key={topic.topic}>
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <span className="text-sm font-medium text-paper">
-                            {topic.topic.replaceAll('_', ' ')}
+                            {topicLabel(topic.topic)}
                           </span>
                           <span className="text-xs text-muted">
                             {topic.answers} {topic.answers === 1 ? 'answer' : 'answers'} ·{' '}
@@ -215,7 +230,7 @@ export function History() {
                           <ProgressBar
                             value={topic.avg}
                             max={10}
-                            label={`${topic.topic} average`}
+                            label={`${topicLabel(topic.topic)} average`}
                           />
                         </div>
                       </li>
@@ -315,7 +330,7 @@ export function History() {
                   <ul className="mt-3 space-y-2">
                     {weakTopics.map((topic) => (
                       <li key={topic.topic} className="text-sm leading-relaxed text-muted">
-                        Revise {topic.topic.replaceAll('_', ' ')}: {topic.answers}{' '}
+                        Revise {topicLabel(topic.topic)}: {topic.answers}{' '}
                         {topic.answers === 1 ? 'answer' : 'answers'} averaging{' '}
                         {topic.avg.toFixed(1)}/10.
                       </li>

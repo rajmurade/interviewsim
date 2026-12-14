@@ -143,13 +143,13 @@ describe('History', () => {
     expect(within(tile('Interviews completed')).getByText('1')).toBeInTheDocument()
     expect(within(tile('Answers evaluated')).getByText('4')).toBeInTheDocument()
     expect(within(tile('Overall average')).getByText('6.0')).toBeInTheDocument()
-    expect(within(tile('Weakest topic')).getByText('sql')).toBeInTheDocument()
+    expect(within(tile('Weakest topic')).getByText('Sql')).toBeInTheDocument()
 
-    const bar = screen.getByRole('progressbar', { name: 'python average' })
+    const bar = screen.getByRole('progressbar', { name: 'Python average' })
     expect(bar).toHaveAttribute('aria-valuenow', '8')
     expect(bar.firstElementChild).toHaveStyle({ width: '80%' })
 
-    expect(screen.getByText('Revise sql: 2 answers averaging 4.0/10.')).toBeInTheDocument()
+    expect(screen.getByText('Revise Sql: 2 answers averaging 4.0/10.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Report' })).toHaveAttribute(
       'href',
       '/report/1',
@@ -158,6 +158,26 @@ describe('History', () => {
       'href',
       '/interview/2',
     )
+  })
+
+  it('reads raw topic ids as prose in tiles, rows and practice lines', async () => {
+    stubFetch({
+      ...PERFORMANCE,
+      topics: [
+        { topic: 'oop', answers: 1, avg: 2.0 },
+        { topic: 'apis', answers: 1, avg: 3.0 },
+        { topic: 'problem_solving', answers: 1, avg: 4.0 },
+      ],
+      weak_topics: ['oop', 'apis'],
+    })
+
+    renderHistory()
+
+    expect(await screen.findAllByText('OOP')).toHaveLength(2)
+    expect(screen.getAllByText('APIs')).toHaveLength(1)
+    expect(screen.getByText('Problem solving')).toBeInTheDocument()
+    expect(screen.getByText(/^Revise OOP:/)).toBeInTheDocument()
+    expect(screen.getByText(/^Revise APIs:/)).toBeInTheDocument()
   })
 
   it('keeps the empty averages and explains when nothing was evaluated', async () => {

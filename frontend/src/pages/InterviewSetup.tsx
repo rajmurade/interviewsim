@@ -106,7 +106,7 @@ export function InterviewSetup() {
     isMode(form.mode)
 
   const summary = [
-    isJobRole(form.jobRole) ? ROLE_LABELS[form.jobRole] : 'Choose a role',
+    isJobRole(form.jobRole) ? ROLE_LABELS[form.jobRole] : 'Job role not chosen',
     EXPERIENCE_LABELS[form.experienceLevel],
     TYPE_LABELS[form.interviewType],
     DIFFICULTY_LABELS[form.difficulty],

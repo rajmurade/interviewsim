@@ -69,13 +69,6 @@ const TYPE_LABELS: Record<string, string> = {
   mixed: 'Mixed interview',
 }
 
-const DIFFICULTY_LABELS: Record<string, string> = {
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-  adaptive: 'Adaptive',
-}
-
 function parseUtc(value: string): number {
   const hasZone = /[zZ]|[+-]\d\d:\d\d$/.test(value)
   return Date.parse(hasZone ? value : `${value}Z`)
@@ -547,77 +540,62 @@ export function LiveInterview() {
           <div className="h-[15rem] border-b border-line bg-panel-strong sm:h-[18rem] lg:h-[22rem]">
             <Avatar state={avatarState} />
           </div>
-          <div className="px-5 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <div>
-                <p className="text-base font-semibold text-paper">Alex</p>
-                <p aria-live="polite" className="text-sm text-muted">
-                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
-                  {AVATAR_LABELS[avatarState]}
-                </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-3 sm:flex-nowrap">
+            <div className="min-w-0">
+              <p className="text-base font-semibold leading-tight text-paper">Alex</p>
+              <p aria-live="polite" className="text-sm leading-tight text-muted">
+                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
+                {AVATAR_LABELS[avatarState]}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs uppercase tracking-[0.16em] text-muted">Time</span>
+                <span className="font-mono text-sm tabular-nums text-paper">
+                  {formatTimer(elapsedSeconds)}
+                </span>
+                {timeUp ? <span className="text-xs text-amber">Time is up</span> : null}
               </div>
-              {isSpeechSupported() ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void runSpeech(questionText)}
-                    disabled={!currentQuestion || speaking || muted}
-                    className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    Hear the question
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={muted}
-                    onClick={toggleMuted}
-                    className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                  >
-                    {muted ? 'Unmute interviewer' : 'Mute interviewer'}
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <p className="mt-1 text-xs text-muted">
-              Interviewer · {TYPE_LABELS[session?.interview_type ?? ''] ?? 'Interview'}
-            </p>
-            {speechBlocked && !muted ? (
-              <p className="mt-2 text-xs text-muted">
-                Your browser blocked autoplay. Press “Hear the question”.
-              </p>
-            ) : null}
-          </div>
-          <div className="grid grid-cols-3 gap-3 border-t border-line px-5 py-2.5">
-            <div>
-              <span className="text-xs uppercase tracking-[0.16em] text-muted">Time</span>
-              <p className="mt-1 font-mono text-sm tabular-nums text-paper">
-                {formatTimer(elapsedSeconds)}
-              </p>
-              {timeUp ? <p className="mt-1 text-xs text-amber">Time is up</p> : null}
-            </div>
-            <div>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <div className="flex items-center gap-2">
                 <span className="text-xs uppercase tracking-[0.16em] text-muted">Progress</span>
                 <span className="text-xs tabular-nums text-paper">
                   {answeredCount} / {planned ?? '—'}
                 </span>
-              </div>
-              <div className="mt-2">
-                <ProgressBar
-                  value={answeredCount}
-                  max={planned ?? 0}
-                  label="Interview progress"
-                />
+                <div className="w-24">
+                  <ProgressBar
+                    value={answeredCount}
+                    max={planned ?? 0}
+                    label="Interview progress"
+                  />
+                </div>
               </div>
             </div>
-            <div>
-              <span className="text-xs uppercase tracking-[0.16em] text-muted">Session</span>
-              <p className="mt-1 text-sm text-paper">
-                {DIFFICULTY_LABELS[session?.difficulty ?? ''] ?? session?.difficulty ?? '—'}
-                {' · '}
-                {session?.mode === 'voice' ? 'Voice' : 'Text'}
-              </p>
-            </div>
+            {isSpeechSupported() ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void runSpeech(questionText)}
+                  disabled={!currentQuestion || speaking || muted}
+                  className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Hear the question
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={muted}
+                  onClick={toggleMuted}
+                  className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                >
+                  {muted ? 'Unmute interviewer' : 'Mute interviewer'}
+                </button>
+              </div>
+            ) : null}
           </div>
+          {speechBlocked && !muted ? (
+            <p className="px-5 pb-2 text-xs text-muted">
+              Your browser blocked autoplay. Press “Hear the question”.
+            </p>
+          ) : null}
         </section>
 
         <section className="flex min-h-[26rem] flex-col rounded-md border border-line bg-panel p-4 sm:p-5 lg:p-6">
