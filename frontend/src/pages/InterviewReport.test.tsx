@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InterviewReport } from '../pages/InterviewReport'
@@ -92,5 +92,38 @@ describe('InterviewReport', () => {
         /AI evaluation is offline\. Answers are saved, but scores and topic analysis stay empty/,
       ),
     ).toBeInTheDocument()
+  })
+
+  it('shows the load error and recovers when Retry is pressed', async () => {
+    let reportCalls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
+        if (input === `${API}/api/interviews/7/report`) {
+          reportCalls += 1
+          if (reportCalls === 1) throw new Error('network down')
+          return jsonResponse(ZERO_REPORT)
+        }
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    render(
+      <MemoryRouter initialEntries={['/report/7']}>
+        <Routes>
+          <Route path="/report/:sessionId" element={<InterviewReport />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Could not load the report.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    const emptyStates = await screen.findAllByText('No answers evaluated yet.')
+    expect(emptyStates).toHaveLength(2)
+    expect(reportCalls).toBe(2)
   })
 })

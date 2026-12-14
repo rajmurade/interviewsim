@@ -52,6 +52,7 @@ function renderHome() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/interview/:sessionId" element={<div>live interview route</div>} />
+        <Route path="/setup" element={<div>setup route</div>} />
         <Route path="/report/:sessionId" element={<div>report route</div>} />
       </Routes>
     </MemoryRouter>,
@@ -144,5 +145,25 @@ describe('Home', () => {
 
     await vi.waitFor(() => expect(screen.queryByText(/AI evaluation is offline/)).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'Start interview' })).toBeInTheDocument()
+  })
+
+  it('shows the load error and still starts an interview when listing fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
+        if (input === `${API}/api/interviews`) throw new Error('network down')
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    renderHome()
+
+    expect(await screen.findByText('Could not load your interviews.')).toBeInTheDocument()
+    const start = screen.getByRole('link', { name: 'Start interview' })
+    fireEvent.click(start)
+    expect(await screen.findByText('setup route')).toBeInTheDocument()
   })
 })

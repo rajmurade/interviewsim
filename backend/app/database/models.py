@@ -85,7 +85,7 @@ class Evaluation(Base):
 
     evaluation_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     response_id: Mapped[int] = mapped_column(
-        ForeignKey("responses.response_id"), nullable=False
+        ForeignKey("responses.response_id"), nullable=False, unique=True
     )
     correctness_score: Mapped[int] = mapped_column(Integer, nullable=False)
     understanding_score: Mapped[int] = mapped_column(Integer, nullable=False)

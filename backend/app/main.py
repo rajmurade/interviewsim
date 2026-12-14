@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from app.api.auth import router as auth_router
 from app.api.evaluations import router as evaluations_router
@@ -31,6 +31,15 @@ if settings.AUTH_SECRET == DEFAULT_AUTH_SECRET:
 async def lifespan(_: FastAPI):
     # shortcut: create_all instead of migrations, add Alembic when the schema stabilizes
     Base.metadata.create_all(bind=engine)
+    # create_all cannot add a constraint to an existing table, so back the
+    # one-evaluation-per-response rule with a unique index on old databases.
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_evaluations_response_id "
+                "ON evaluations (response_id)"
+            )
+        )
     with SessionLocal() as db:
         if db.scalar(select(func.count()).select_from(Question)) == 0:
             seed_questions(db)

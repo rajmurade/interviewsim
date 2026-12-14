@@ -31,6 +31,7 @@ export function InterviewReport() {
   const [error, setError] = useState<string | null>(null)
   const [retryPending, setRetryPending] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -52,7 +53,7 @@ export function InterviewReport() {
     return () => {
       active = false
     }
-  }, [id])
+  }, [id, reloadKey])
 
   async function handleRetry() {
     if (!Number.isInteger(id) || id <= 0) return
@@ -89,7 +90,15 @@ export function InterviewReport() {
         <p role="alert" className="mt-3 text-sm text-muted">
           {error}
         </p>
-        <div className="mt-8">
+        <div className="mt-8 flex gap-4">
+          <Button
+            onClick={() => {
+              setError(null)
+              setReloadKey((key) => key + 1)
+            }}
+          >
+            Retry
+          </Button>
           <Link
             to="/setup"
             className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-[#eeb45c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"

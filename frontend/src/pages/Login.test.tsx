@@ -33,6 +33,7 @@ const SESSION: InterviewSession = {
 
 function stubFetch(options: {
   loginStatus?: number
+  loginDown?: boolean
   performanceStatus?: number
 } = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -42,6 +43,7 @@ function stubFetch(options: {
     }
     if (url === `${API}/api/auth/register`) return jsonResponse(USER, 201)
     if (url === `${API}/api/auth/login`) {
+      if (options.loginDown) throw new Error('network down')
       return options.loginStatus === 401
         ? jsonResponse({ detail: 'Invalid email or password' }, 401)
         : jsonResponse({ access_token: 'token-123', token_type: 'bearer' })
@@ -115,6 +117,21 @@ describe('Login', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password')
+    expect(window.localStorage.getItem('interviewsim.token')).toBeNull()
+    expect(window.localStorage.getItem('interviewsim.user')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('shows the backend-down error and stores no token when login rejects', async () => {
+    stubFetch({ loginDown: true })
+    renderApp('/login')
+
+    fillSignIn()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(
+      await screen.findByText('Could not sign you in. Is the backend running?'),
+    ).toBeInTheDocument()
     expect(window.localStorage.getItem('interviewsim.token')).toBeNull()
     expect(window.localStorage.getItem('interviewsim.user')).toBeNull()
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()

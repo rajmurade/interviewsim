@@ -5,6 +5,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 UnderstandingLevel = Literal["weak", "partial", "good", "strong"]
 NextAction = Literal["follow_up", "harder", "easier", "clarify", "next_topic", "end"]
 
+# One shared bound for every concept list: at most 12 items, each at most 200 chars.
+Concept = Annotated[str, StringConstraints(max_length=200)]
+ConceptList = Annotated[list[Concept], Field(max_length=12)]
+
 
 class EvaluationScores(BaseModel):
     correctness: int = Field(ge=0, le=10)
@@ -17,9 +21,9 @@ class EvaluationScores(BaseModel):
 
 class EvaluationOutput(BaseModel):
     scores: EvaluationScores
-    correct_concepts: list[str]
-    missing_concepts: list[str]
-    incorrect_claims: list[str]
+    correct_concepts: ConceptList
+    missing_concepts: ConceptList
+    incorrect_claims: ConceptList
     understanding_level: UnderstandingLevel
     next_action: NextAction
     follow_up_question: Annotated[str, StringConstraints(max_length=500)] | None

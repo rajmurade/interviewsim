@@ -70,6 +70,29 @@ Evaluate before asking for the next question. If the client advances first, the 
 
 `GET /api/interviews/{id}/report` returns the aggregated report in any session status (`created`, `in_progress`, `completed`); it returns 404 only for an unknown session.
 
+### Checking evaluation consistency
+
+Repeated evaluations of the same answer should land on similar scores. With a
+configured key, from `backend/`:
+
+```bash
+python scripts/check_consistency.py --session-id 12 --repeats 3
+```
+
+It evaluates every stored answer in the session `--repeats` times directly
+against the model, prints min/max/spread per dimension, and flags any spread
+above 2. It exits 1 when something is flagged, 0 when stable, and 2 when the
+session, the answers or the LLM configuration is missing. Nothing is written to
+the database. Each repeat is a separate **billable** model call, so a higher
+`--repeats` multiplies the cost.
+
+## Security notes
+
+- `.env` is gitignored. Secrets such as `LLM_API_KEY` stay backend-only and never reach the browser.
+- Set `AUTH_SECRET` to a random value of at least 32 bytes before any deploy; the built-in default is for development only.
+- A public deploy must set `ALLOW_ANONYMOUS=False`, because anonymous sessions have no owner and anyone who guesses a session id can read them.
+- Sign-in tokens live in `localStorage` for this project's scope; revisit that before a high-security deployment.
+
 ## Frontend
 
 In a second terminal:

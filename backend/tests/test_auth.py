@@ -23,6 +23,16 @@ def _auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _keys(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _keys(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _keys(item)
+
+
 def _register(client, email: str, name: str = "Ada Lovelace"):
     return client.post(
         "/api/auth/register",
@@ -150,6 +160,24 @@ def test_register_validates_password_and_email(client):
 
 
 # ------------------------------------------------------------------------ login
+
+
+def test_auth_responses_never_expose_password_fields(client):
+    registered = _register(client, "ada@example.com")
+    login = client.post(
+        "/api/auth/login", json={"email": "ada@example.com", "password": PASSWORD}
+    )
+    me = client.get(
+        "/api/users/me", headers=_auth(login.json()["access_token"])
+    )
+
+    assert registered.status_code == 201
+    assert login.status_code == 200
+    assert me.status_code == 200
+    for response in (registered, login, me):
+        keys = set(_keys(response.json()))
+        assert "password" not in keys
+        assert "password_hash" not in keys
 
 
 def test_login_returns_token_for_the_user(client):
@@ -281,11 +309,17 @@ def test_another_account_gets_404_for_every_session_route(client):
     responses = [
         client.get(f"/api/interviews/{session_id}", headers=_auth(b_token)),
         client.post(f"/api/interviews/{session_id}/start", headers=_auth(b_token)),
+        client.post(f"/api/interviews/{session_id}/end", headers=_auth(b_token)),
         client.get(
             f"/api/interviews/{session_id}/current-question", headers=_auth(b_token)
         ),
         client.get(f"/api/interviews/{session_id}/report", headers=_auth(b_token)),
         client.get(f"/api/interviews/{session_id}/responses", headers=_auth(b_token)),
+        client.post(
+            f"/api/interviews/{session_id}/responses",
+            json={"question_id": question["question_id"], "response_text": "An answer."},
+            headers=_auth(b_token),
+        ),
         client.post(
             f"/api/responses/{answer['response_id']}/evaluate", headers=_auth(b_token)
         ),

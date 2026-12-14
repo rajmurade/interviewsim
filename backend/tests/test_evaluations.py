@@ -1,9 +1,11 @@
 import json
 
+import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
-from app.database.models import InterviewSession, Question
+from app.database.models import Evaluation, InterviewSession, Question, Response
 from app.engine.question_engine import select_next_question
 from app.main import app
 from app.services.llm_service import get_llm
@@ -398,3 +400,125 @@ def test_over_long_model_output_fails_validation(client):
     assert response.status_code == 502
     assert fake.calls == 2
     assert client.get(f"/api/responses/{response_id}/evaluation").status_code == 404
+
+
+def _evaluation_row(response_id: int) -> Evaluation:
+    return Evaluation(
+        response_id=response_id,
+        correctness_score=8,
+        understanding_score=7,
+        completeness_score=6,
+        reasoning_score=8,
+        practical_application_score=5,
+        communication_score=9,
+        correct_concepts=[],
+        missing_concepts=[],
+        incorrect_claims=[],
+        understanding_level="good",
+        next_action="next_topic",
+        follow_up_question=None,
+        feedback="Feedback.",
+    )
+
+
+def test_duplicate_evaluation_insert_is_rejected_by_unique_index(client, db_session):
+    response_id = _answered_response(client)
+    db_session.add(_evaluation_row(response_id))
+    db_session.commit()
+
+    db_session.add(_evaluation_row(response_id))
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()
+
+    rows = db_session.scalars(
+        select(Evaluation).where(Evaluation.response_id == response_id)
+    ).all()
+    assert len(rows) == 1
+
+
+def test_thirteen_concepts_returns_502_and_stores_nothing(client, db_session):
+    too_many = {
+        **VALID_OUTPUT,
+        "correct_concepts": [f"concept-{i}" for i in range(13)],
+    }
+    fake = FakeLLM(too_many)
+    _use(fake)
+    session_id = _started_session(client)
+    first = _current(client, session_id)
+    submitted = client.post(
+        f"/api/interviews/{session_id}/responses",
+        json={"question_id": first["question_id"], "response_text": "An answer."},
+    ).json()
+    response_id = submitted["response_id"]
+    served = _current(client, session_id)
+
+    response = client.post(f"/api/responses/{response_id}/evaluate")
+
+    assert response.status_code == 502
+    assert fake.calls == 2
+    assert "concept-0" not in response.json()["detail"]
+    assert "An answer." not in response.json()["detail"]
+    assert db_session.get(Response, response_id) is not None
+    assert (
+        db_session.scalars(
+            select(Evaluation).where(Evaluation.response_id == response_id)
+        ).all()
+        == []
+    )
+    assert _current(client, session_id)["question_id"] == served["question_id"]
+
+
+def test_concept_longer_than_200_chars_returns_502(client, db_session):
+    long_concept = {**VALID_OUTPUT, "missing_concepts": ["x" * 500]}
+    fake = FakeLLM(long_concept)
+    _use(fake)
+    response_id = _answered_response(client)
+
+    response = client.post(f"/api/responses/{response_id}/evaluate")
+
+    assert response.status_code == 502
+    assert fake.calls == 2
+    assert "x" * 500 not in response.json()["detail"]
+    assert (
+        db_session.scalars(
+            select(Evaluation).where(Evaluation.response_id == response_id)
+        ).all()
+        == []
+    )
+
+
+def test_extra_top_level_key_is_still_accepted(client):
+    forward_compatible = {**VALID_OUTPUT, "future_field": "ignored"}
+    fake = FakeLLM(forward_compatible)
+    _use(fake)
+    response_id = _answered_response(client)
+
+    response = client.post(f"/api/responses/{response_id}/evaluate")
+
+    assert response.status_code == 201
+    assert fake.calls == 1
+    body = response.json()
+    for key, value in VALID_OUTPUT["scores"].items():
+        assert body[f"{key}_score"] == value
+
+
+def test_float_score_returns_502_and_stores_nothing(client, db_session):
+    float_score = {
+        **VALID_OUTPUT,
+        "scores": {**VALID_OUTPUT["scores"], "correctness": 7.5},
+    }
+    fake = FakeLLM(float_score)
+    _use(fake)
+    response_id = _answered_response(client)
+
+    response = client.post(f"/api/responses/{response_id}/evaluate")
+
+    assert response.status_code == 502
+    assert fake.calls == 2
+    assert (
+        db_session.scalars(
+            select(Evaluation).where(Evaluation.response_id == response_id)
+        ).all()
+        == []
+    )

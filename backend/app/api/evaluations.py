@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response as FastAPIResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user_optional
@@ -67,7 +68,19 @@ def evaluate_response(
         feedback=result.feedback,
     )
     db.add(evaluation)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another request stored this response's evaluation between our select
+        # and commit; return the winner instead of a second row or LLM call.
+        db.rollback()
+        existing = db.scalar(
+            select(Evaluation).where(Evaluation.response_id == response_id)
+        )
+        if existing is None:
+            raise
+        http_response.status_code = 200
+        return existing
     db.refresh(evaluation)
 
     # The response body stays EvaluationRead; refetch the session to see completion.

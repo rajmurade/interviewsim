@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = BASE_DIR.parent / ".env"
 # Resolved against the backend/ directory so the DB path does not depend on the cwd.
 DEFAULT_DATABASE_URL = f"sqlite:///{(BASE_DIR / 'interviewsim.db').as_posix()}"
-DEFAULT_AUTH_SECRET = "dev-insecure-secret-change-me"
+DEFAULT_AUTH_SECRET = "dev-insecure-secret-change-me-0123456789"
 
 
 class Settings(BaseSettings):

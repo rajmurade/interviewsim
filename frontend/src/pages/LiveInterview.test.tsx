@@ -365,6 +365,72 @@ describe('LiveInterview', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps the answer and allows a retry when the submit request rejects', async () => {
+    let submitCalls = 0
+    const fetchMock = liveFetch((url, method) => {
+      if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(SESSION)
+      if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+      if (url === `${API}/api/interviews/7/current-question`) return jsonResponse(QUESTION_1)
+      if (url === `${API}/api/interviews/7/responses`) {
+        submitCalls += 1
+        if (submitCalls === 1) throw new Error('network down')
+        return jsonResponse({ response_id: 11 })
+      }
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      return null
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Your answer'), {
+      target: { value: 'A list is mutable; a tuple is immutable.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText('Could not submit the answer.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Your answer')).toHaveValue(
+      'A list is mutable; a tuple is immutable.',
+    )
+    expect(screen.getByRole('button', { name: 'Submit answer' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText(EVALUATION.feedback)).toBeInTheDocument()
+    expect(submitCalls).toBe(2)
+    expect(screen.getByLabelText('Your answer')).toHaveValue('')
+  })
+
+  it('serves the next question when the evaluation request rejects', async () => {
+    let questionCalls = 0
+    const fetchMock = liveFetch((url, method) => {
+      if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(SESSION)
+      if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+      }
+      if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+      if (url === `${API}/api/responses/11/evaluate`) throw new Error('network down')
+      return null
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Your answer'), {
+      target: { value: 'A list is mutable; a tuple is immutable.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(
+      await screen.findByText('Evaluation unavailable — your answer is still saved.'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
+  })
+
   it('does not speak the question when muted', async () => {
     localStorage.setItem('interviewsim.muted', 'true')
     const speech = stubSpeech()
