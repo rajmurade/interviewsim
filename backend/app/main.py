@@ -43,5 +43,8 @@ app.include_router(reports_router)
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, str | bool]:
+    return {
+        "status": "ok",
+        "llm_configured": bool(settings.LLM_API_KEY and settings.LLM_MODEL),
+    }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { OFFLINE_EXPLANATION, OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
 import {
   ApiError,
@@ -81,6 +82,7 @@ export function InterviewReport() {
   if (error) {
     return (
       <main className="mx-auto flex min-h-[60vh] max-w-3xl flex-col justify-center px-6">
+        <OfflineBanner />
         <h1 className="text-2xl font-semibold tracking-tight text-paper">
           Report unavailable
         </h1>
@@ -102,6 +104,7 @@ export function InterviewReport() {
   if (!report) {
     return (
       <main className="mx-auto max-w-4xl px-6 py-20">
+        <OfflineBanner />
         <p className="text-sm text-muted">Loading the report…</p>
       </main>
     )
@@ -111,6 +114,7 @@ export function InterviewReport() {
 
   return (
     <main className="mx-auto max-w-4xl px-6 pb-24 pt-12">
+      <OfflineBanner />
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
@@ -138,6 +142,12 @@ export function InterviewReport() {
       {retryError ? (
         <p role="alert" className="mt-4 text-sm text-amber">
           {retryError}
+        </p>
+      ) : null}
+
+      {report.overall.questions_answered > 0 && evaluated === 0 ? (
+        <p className="mt-6 rounded-md border border-line bg-panel px-4 py-3 text-sm leading-relaxed text-muted">
+          {OFFLINE_EXPLANATION}
         </p>
       ) : null}
 

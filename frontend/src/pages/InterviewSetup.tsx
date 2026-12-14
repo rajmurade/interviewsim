@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
 import { Field, selectClassName } from '../components/UI/Field'
 import { ApiError, createSession, startSession } from '../services/api'
@@ -131,6 +132,7 @@ export function InterviewSetup() {
 
   return (
     <main className="mx-auto max-w-3xl px-6 pb-24 pt-16">
+      <OfflineBanner />
       <h1 className="text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
         Set up your interview
       </h1>

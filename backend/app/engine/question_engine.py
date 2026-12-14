@@ -95,4 +95,17 @@ def select_next_question(
             question.question_id,
         )
     )
-    return candidates[0] if candidates else None
+    if not candidates:
+        return None
+
+    # Rotate only inside the strongest difficulty bucket, never promote a more
+    # distant difficulty to get variety. Same session + same answers stays stable.
+    best_key = _difficulty_rank_key(candidates[0].difficulty, target)
+    bucket = [
+        question
+        for question in candidates
+        if _difficulty_rank_key(question.difficulty, target) == best_key
+    ]
+    preferred_bucket = [question for question in bucket if question.topic in preferred]
+    pool = preferred_bucket or bucket
+    return pool[(session.session_id or 0) % len(pool)]

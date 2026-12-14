@@ -76,6 +76,9 @@ function liveFetch(
   return vi.fn(async (input: string, init?: RequestInit) => {
     const url = input
     const method = init?.method ?? 'GET'
+    if (url === `${API}/health`) {
+      return jsonResponse({ status: 'ok', llm_configured: true })
+    }
     if (url === '/avatars/interviewer.vrm') return jsonResponse({}, 404)
     const handled = route(url, method)
     if (handled) return handled
@@ -169,6 +172,9 @@ describe('LiveInterview', () => {
       if (url === `${API}/api/responses/11/evaluate`) {
         return jsonResponse({ detail: 'LLM is not configured' }, 503)
       }
+      if (url === `${API}/health`) {
+        return jsonResponse({ status: 'ok', llm_configured: true })
+      }
       throw new Error(`unexpected request ${method} ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -212,6 +218,9 @@ describe('LiveInterview', () => {
       }
       if (url === `${API}/api/interviews/7/report`) {
         return jsonResponse({ ...REPORT, overall: { ...REPORT.overall, completed: true } })
+      }
+      if (url === `${API}/health`) {
+        return jsonResponse({ status: 'ok', llm_configured: true })
       }
       throw new Error(`unexpected request ${method} ${url}`)
     })
@@ -320,5 +329,42 @@ describe('LiveInterview', () => {
     view.unmount()
 
     expect(speech.cancel).toHaveBeenCalled()
+  })
+
+  it('recovers from a stale submit by showing the server’s current question', async () => {
+    let questionCalls = 0
+    const fetchMock = liveFetch((url, method) => {
+      if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(SESSION)
+      if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+      }
+      if (url === `${API}/api/interviews/7/responses`) {
+        return jsonResponse(
+          { detail: 'Question is not the current question for this session' },
+          409,
+        )
+      }
+      return null
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Your answer'), {
+      target: { value: 'A list is mutable; a tuple is immutable.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
+    expect(
+      screen.getByText('That question was already answered — here is the current question.'),
+    ).toBeInTheDocument()
+    const questionFetches = fetchMock.mock.calls.filter(
+      ([input]) => input === `${API}/api/interviews/7/current-question`,
+    )
+    expect(questionFetches).toHaveLength(2)
   })
 })

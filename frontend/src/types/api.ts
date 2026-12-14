@@ -55,6 +55,11 @@ export interface InterviewSessionCreate {
   mode: Mode
 }
 
+export interface Health {
+  status: string
+  llm_configured: boolean
+}
+
 export interface QuestionPublic {
   question_id: number
   question_text: string

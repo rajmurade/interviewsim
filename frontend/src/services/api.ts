@@ -1,5 +1,6 @@
 import type {
   Evaluation,
+  Health,
   InterviewSession,
   InterviewSessionCreate,
   QuestionPublic,
@@ -68,6 +69,14 @@ export function createSession(config: InterviewSessionCreate): Promise<Interview
     method: 'POST',
     body: JSON.stringify(config),
   })
+}
+
+export function listSessions(): Promise<InterviewSession[]> {
+  return request('/api/interviews')
+}
+
+export function getHealth(): Promise<Health> {
+  return request('/health')
 }
 
 export function startSession(sessionId: number): Promise<InterviewSession> {

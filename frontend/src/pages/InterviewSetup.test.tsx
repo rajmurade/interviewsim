@@ -26,10 +26,16 @@ afterEach(() => {
 
 describe('InterviewSetup', () => {
   it('creates the session, starts it, then navigates', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse(SESSION))
-      .mockResolvedValueOnce(jsonResponse({ ...SESSION, status: 'in_progress' }))
+    const fetchMock = vi.fn(async (input: string, _init?: RequestInit) => {
+      if (input === `${API}/health`) {
+        return jsonResponse({ status: 'ok', llm_configured: true })
+      }
+      if (input === `${API}/api/interviews`) return jsonResponse(SESSION)
+      if (input === `${API}/api/interviews/7/start`) {
+        return jsonResponse({ ...SESSION, status: 'in_progress' })
+      }
+      throw new Error(`unexpected request ${input}`)
+    })
     vi.stubGlobal('fetch', fetchMock)
 
     render(
@@ -45,17 +51,17 @@ describe('InterviewSetup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start interview' }))
 
     expect(await screen.findByText('live interview route')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
+    expect(fetchMock).toHaveBeenCalledWith(
       `${API}/api/interviews`,
       expect.objectContaining({ method: 'POST' }),
     )
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
+    expect(fetchMock).toHaveBeenCalledWith(
       `${API}/api/interviews/7/start`,
       expect.objectContaining({ method: 'POST' }),
     )
-    const createCall = fetchMock.mock.calls[0][1] as RequestInit
+    const createCall = fetchMock.mock.calls.find(
+      ([input]) => input === `${API}/api/interviews`,
+    )?.[1] as RequestInit
     expect(JSON.parse(String(createCall.body))).toMatchObject({
       job_role: 'python',
       experience_level: 'beginner',

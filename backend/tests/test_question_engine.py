@@ -33,6 +33,14 @@ def _walk(db_session, session: InterviewSession, count: int) -> list[Question]:
     return picked
 
 
+def _persisted(db_session, **kwargs) -> InterviewSession:
+    session = _session(**kwargs)
+    db_session.add(session)
+    db_session.commit()
+    db_session.refresh(session)
+    return session
+
+
 def test_selection_respects_role_and_difficulty(db_session):
     seed_questions(db_session)
     question = select_next_question(db_session, _session("python", "easy"), [])
@@ -150,3 +158,36 @@ def test_no_preferred_topics_keeps_the_existing_order(db_session):
     )
 
     assert baseline.question_id == empty_preference.question_id
+
+
+def test_same_session_gets_the_same_question_for_the_same_answers(db_session):
+    seed_questions(db_session)
+    session = _persisted(db_session, job_role="python", difficulty="easy")
+
+    first = select_next_question(db_session, session, [])
+    again = select_next_question(db_session, session, [])
+
+    assert first.question_id == again.question_id
+
+
+def test_different_sessions_can_start_with_different_questions(db_session):
+    seed_questions(db_session)
+    first = _persisted(db_session, job_role="python", difficulty="easy")
+    second = _persisted(db_session, job_role="python", difficulty="easy")
+
+    first_question = select_next_question(db_session, first, [])
+    second_question = select_next_question(db_session, second, [])
+
+    assert first_question.difficulty == "easy"
+    assert second_question.difficulty == "easy"
+    assert first_question.question_id != second_question.question_id
+
+
+def test_rotation_does_not_repeat_a_question_inside_one_session(db_session):
+    seed_questions(db_session)
+    session = _persisted(db_session, job_role="python", difficulty="easy")
+    questions = _walk(db_session, session, 8)
+
+    ids = [question.question_id for question in questions]
+
+    assert len(ids) == len(set(ids)) == 8

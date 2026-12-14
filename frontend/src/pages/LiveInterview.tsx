@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { avatarStateFor } from '../avatar/state'
 import type { AvatarState } from '../avatar/state'
 import { Avatar } from '../components/Avatar/Avatar'
+import { OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
 import { ProgressBar } from '../components/UI/ProgressBar'
 import { ScoreBadge } from '../components/UI/ScoreBadge'
@@ -95,6 +96,7 @@ export function LiveInterview() {
   const [greeting, setGreeting] = useState(true)
   const [muted, setMuted] = useState(readMuted)
   const [speechBlocked, setSpeechBlocked] = useState(false)
+  const [staleNotice, setStaleNotice] = useState(false)
   const speechRun = useRef(0)
 
   const runSpeech = useCallback(async (text: string) => {
@@ -115,6 +117,7 @@ export function LiveInterview() {
     setSubmitError(null)
     setQuestionsPlanned(null)
     setGreeting(true)
+    setStaleNotice(false)
 
     async function load() {
       if (!validId) {
@@ -244,10 +247,33 @@ export function LiveInterview() {
     greeting,
   })
 
+  // The server owns the advance: refetching is the only reliable sync after an
+  // answer (another tab may have moved on). Returns true when the session ended.
+  async function loadServerQuestion(sessionId: number): Promise<boolean> {
+    try {
+      const next = await getCurrentQuestion(sessionId)
+      setCurrentQuestion(next)
+      return false
+    } catch (caught) {
+      if (
+        caught instanceof ApiError &&
+        (caught.status === 409 || caught.status === 404)
+      ) {
+        const fresh = await getSession(sessionId)
+        setSession(fresh)
+        setCurrentQuestion(null)
+        setCompleted(true)
+        return true
+      }
+      throw caught
+    }
+  }
+
   async function handleSubmit() {
     if (!session || !currentQuestion || pending || answer.trim().length === 0) return
     setPending(true)
     setSubmitError(null)
+    setStaleNotice(false)
     setLastEvaluation(null)
     setEvaluationUnavailable(false)
     cancelSpeech()
@@ -269,26 +295,42 @@ export function LiveInterview() {
         setEvaluationUnavailable(true)
       }
 
-      try {
-        const next = await getCurrentQuestion(session.session_id)
-        setCurrentQuestion(next)
-      } catch (caught) {
-        if (
-          caught instanceof ApiError &&
-          (caught.status === 409 || caught.status === 404)
-        ) {
+      await loadServerQuestion(session.session_id)
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 409) {
+        try {
           const fresh = await getSession(session.session_id)
           setSession(fresh)
-          setCurrentQuestion(null)
-          setCompleted(true)
-        } else {
-          throw caught
+          if (fresh.status === 'completed') {
+            setCurrentQuestion(null)
+            setCompleted(true)
+          } else {
+            const completedNow = await loadServerQuestion(session.session_id)
+            if (!completedNow) {
+              setAnswer('')
+              setStaleNotice(true)
+            }
+            try {
+              const report = await getReport(session.session_id)
+              setQuestionsPlanned(report.overall.questions_planned)
+              seedAnsweredCount(report.overall.questions_answered)
+            } catch {
+              // Keep the progress counts already on screen.
+            }
+          }
+        } catch (recovery) {
+          setStaleNotice(false)
+          setSubmitError(
+            recovery instanceof ApiError
+              ? recovery.detail
+              : 'Could not reload the current question.',
+          )
         }
+      } else {
+        setSubmitError(
+          caught instanceof ApiError ? caught.detail : 'Could not submit the answer.',
+        )
       }
-    } catch (caught) {
-      setSubmitError(
-        caught instanceof ApiError ? caught.detail : 'Could not submit the answer.',
-      )
     } finally {
       setPending(false)
     }
@@ -297,6 +339,7 @@ export function LiveInterview() {
   if (loadError) {
     return (
       <main className="mx-auto flex min-h-[60vh] max-w-3xl flex-col justify-center px-6">
+        <OfflineBanner />
         <h1 className="text-2xl font-semibold tracking-tight text-paper">
           This interview could not be loaded
         </h1>
@@ -323,6 +366,7 @@ export function LiveInterview() {
 
   return (
     <main className="mx-auto max-w-6xl px-6 pb-20 pt-10">
+      <OfflineBanner />
       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
         Live interview
       </p>
@@ -450,6 +494,11 @@ export function LiveInterview() {
               >
                 {currentQuestion.question_text}
               </p>
+              {staleNotice ? (
+                <p className="mt-3 text-sm text-muted">
+                  That question was already answered — here is the current question.
+                </p>
+              ) : null}
 
               <div className="mt-8">
                 <label htmlFor="answer" className="text-sm font-medium text-paper">

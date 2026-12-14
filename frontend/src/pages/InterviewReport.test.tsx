@@ -34,6 +34,9 @@ describe('InterviewReport', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
         if (input === `${API}/api/interviews/7/report`) {
           return jsonResponse(ZERO_REPORT)
         }
@@ -52,5 +55,42 @@ describe('InterviewReport', () => {
     const emptyStates = await screen.findAllByText('No answers evaluated yet.')
     expect(emptyStates).toHaveLength(2)
     expect(screen.getByText(ZERO_REPORT.disclaimer)).toBeInTheDocument()
+  })
+
+  it('explains an offline evaluator when answers exist but none were scored', async () => {
+    const unevaluated: Report = {
+      ...ZERO_REPORT,
+      overall: {
+        ...ZERO_REPORT.overall,
+        questions_answered: 2,
+        summary: 'No answers have been evaluated yet.',
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
+        if (input === `${API}/api/interviews/7/report`) {
+          return jsonResponse(unevaluated)
+        }
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    render(
+      <MemoryRouter initialEntries={['/report/7']}>
+        <Routes>
+          <Route path="/report/:sessionId" element={<InterviewReport />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByText(
+        /AI evaluation is offline\. Answers are saved, but scores and topic analysis stay empty/,
+      ),
+    ).toBeInTheDocument()
   })
 })
