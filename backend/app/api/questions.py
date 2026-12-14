@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import current_user_optional
 from app.api.interviews import get_session_or_404, require_in_progress
 from app.database.db import get_db
-from app.database.models import InterviewSession, Question, Response, utcnow
+from app.database.models import InterviewSession, Question, Response, User, utcnow
 from app.engine import adaptive_engine
 from app.schemas.question import QuestionPublic
 
@@ -22,8 +23,12 @@ def asked_question_ids(db: Session, interview: InterviewSession) -> list[int]:
 
 
 @router.get("/{session_id}/current-question", response_model=QuestionPublic)
-def current_question(session_id: int, db: Session = Depends(get_db)):
-    interview = get_session_or_404(db, session_id)
+def current_question(
+    session_id: int,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(current_user_optional),
+):
+    interview = get_session_or_404(db, session_id, user)
     require_in_progress(interview)
 
     if interview.current_question_id is None:

@@ -1,4 +1,6 @@
+import { useAuthStore } from '../stores/authStore'
 import type {
+  AuthToken,
   Evaluation,
   Health,
   InterviewSession,
@@ -7,6 +9,7 @@ import type {
   QuestionPublic,
   Report,
   ResponseSubmitResult,
+  User,
 } from '../types/api'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
@@ -45,12 +48,25 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  tokenOverride?: string,
+): Promise<T> {
+  const token = tokenOverride ?? useAuthStore.getState().token
+  const headers = new Headers(init?.headers)
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
   const response = await fetch(`${BASE_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...init,
+    headers,
   })
   if (!response.ok) {
+    // Once per signed-in session: the first 401 clears the token, later ones skip this.
+    if (response.status === 401 && useAuthStore.getState().token) {
+      useAuthStore.getState().signOut()
+    }
     let detail: unknown = response.statusText
     try {
       const body: unknown = await response.json()
@@ -113,4 +129,30 @@ export function getReport(sessionId: number): Promise<Report> {
 
 export function getPerformance(): Promise<Performance> {
   return request('/api/performance')
+}
+
+export function getMyPerformance(): Promise<Performance> {
+  return request('/api/users/me/performance')
+}
+
+export function register(payload: {
+  name: string
+  email: string
+  password: string
+}): Promise<User> {
+  return request('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function login(payload: { email: string; password: string }): Promise<AuthToken> {
+  return request('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function getMe(token?: string): Promise<User> {
+  return request('/api/users/me', undefined, token)
 }

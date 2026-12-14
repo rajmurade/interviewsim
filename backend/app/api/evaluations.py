@@ -2,8 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, Response as FastAPIRespon
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import current_user_optional
+from app.api.interviews import get_session_or_404
 from app.database.db import get_db
-from app.database.models import Evaluation, InterviewSession, Question, Response, utcnow
+from app.database.models import Evaluation, Question, Response, User, utcnow
 from app.engine import adaptive_engine
 from app.engine.evaluation_engine import EvaluationError, evaluate_answer
 from app.schemas.evaluation import EvaluationRead
@@ -18,10 +20,14 @@ def evaluate_response(
     http_response: FastAPIResponse,
     db: Session = Depends(get_db),
     llm: LLMClient = Depends(get_llm),
+    user: User | None = Depends(current_user_optional),
 ):
     answer = db.get(Response, response_id)
     if answer is None:
         raise HTTPException(status_code=404, detail="Response not found")
+
+    # Resolve Response -> session through the single ownership choke point.
+    interview = get_session_or_404(db, answer.session_id, user)
 
     existing = db.scalar(
         select(Evaluation).where(Evaluation.response_id == response_id)
@@ -31,8 +37,7 @@ def evaluate_response(
         return existing
 
     question = db.get(Question, answer.question_id)
-    interview = db.get(InterviewSession, answer.session_id)
-    if question is None or interview is None:
+    if question is None:
         raise HTTPException(status_code=404, detail="Question or session not found")
 
     try:
@@ -76,10 +81,16 @@ def evaluate_response(
 
 
 @router.get("/{response_id}/evaluation", response_model=EvaluationRead)
-def get_evaluation(response_id: int, db: Session = Depends(get_db)):
+def get_evaluation(
+    response_id: int,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(current_user_optional),
+):
     answer = db.get(Response, response_id)
     if answer is None:
         raise HTTPException(status_code=404, detail="Response not found")
+
+    get_session_or_404(db, answer.session_id, user)
 
     evaluation = db.scalar(
         select(Evaluation).where(Evaluation.response_id == response_id)

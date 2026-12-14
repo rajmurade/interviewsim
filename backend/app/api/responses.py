@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import current_user_optional
 from app.api.interviews import get_session_or_404, require_in_progress
 from app.database.db import get_db
-from app.database.models import Question, Response, utcnow
+from app.database.models import Question, Response, User, utcnow
 from app.engine.question_engine import QUESTION_BUDGETS
 from app.schemas.question import ResponseRead, ResponseSubmit, ResponseSubmitResult
 
@@ -19,9 +20,12 @@ def _complete(interview) -> None:
 
 @router.post("/{session_id}/responses", response_model=ResponseSubmitResult)
 def submit_response(
-    session_id: int, payload: ResponseSubmit, db: Session = Depends(get_db)
+    session_id: int,
+    payload: ResponseSubmit,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(current_user_optional),
 ):
-    interview = get_session_or_404(db, session_id)
+    interview = get_session_or_404(db, session_id, user)
     require_in_progress(interview)
 
     if payload.question_id != interview.current_question_id:
@@ -53,8 +57,12 @@ def submit_response(
 
 
 @router.get("/{session_id}/responses", response_model=list[ResponseRead])
-def list_responses(session_id: int, db: Session = Depends(get_db)):
-    interview = get_session_or_404(db, session_id)
+def list_responses(
+    session_id: int,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(current_user_optional),
+):
+    interview = get_session_or_404(db, session_id, user)
 
     rows = db.execute(
         select(Response, Question.question_text)

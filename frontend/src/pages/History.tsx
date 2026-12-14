@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { ProgressBar } from '../components/UI/ProgressBar'
-import { getPerformance } from '../services/api'
+import { getMyPerformance, getPerformance } from '../services/api'
+import { useAuthStore } from '../stores/authStore'
 import type { Performance, PerformanceSession } from '../types/api'
 
 const TYPE_LABELS: Record<string, string> = {
@@ -27,7 +28,7 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 function formatDate(value: string | null): string {
-  if (!value) return 'Not started'
+  if (!value) return '—'
   const hasZone = /[zZ]|[+-]\d\d:\d\d$/.test(value)
   const date = new Date(hasZone ? value : `${value}Z`)
   if (Number.isNaN(date.getTime())) return value
@@ -74,22 +75,33 @@ function sessionMeta(session: PerformanceSession): string {
 }
 
 export function History() {
-  const [data, setData] = useState<Performance | null>(null)
-  const [loadError, setLoadError] = useState(false)
+  const token = useAuthStore((state) => state.token)
+  const [state, setState] = useState<{
+    token: string | null
+    data: Performance | null
+    error: boolean
+  }>({ token, data: null, error: false })
 
   useEffect(() => {
     let active = true
-    getPerformance()
+    const load = token ? getMyPerformance() : getPerformance()
+    load
       .then((loaded) => {
-        if (active) setData(loaded)
+        if (active) setState({ token, data: loaded, error: false })
       })
       .catch(() => {
-        if (active) setLoadError(true)
+        if (active) setState({ token, data: null, error: true })
       })
     return () => {
       active = false
     }
-  }, [])
+  }, [token])
+
+  // A token change invalidates the previous account's data before the new fetch lands.
+  const current =
+    state.token === token ? state : { token, data: null, error: false }
+  const data = current.data
+  const loadError = current.error
 
   const weakTopics =
     data?.topics.filter((topic) => data.weak_topics.includes(topic.topic)) ?? []
@@ -104,8 +116,9 @@ export function History() {
         Your progress
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-        Every interview stored in this database. You are not signed in, so this is
-        the shared local history.
+        {token
+          ? 'Your interviews and scores.'
+          : 'Every interview stored in this database. You are not signed in, so this is the shared local history. Sessions created before signing in are not linked to your account.'}
       </p>
 
       {loadError ? (

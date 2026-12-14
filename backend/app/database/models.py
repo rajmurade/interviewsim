@@ -26,7 +26,7 @@ class InterviewSession(Base):
     __tablename__ = "interview_sessions"
 
     session_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    # Nullable until auth lands; every other foreign key is required.
+    # Null for anonymous sessions; set to the owner for signed-in accounts.
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.user_id"), nullable=True)
     job_role: Mapped[str] = mapped_column(String, nullable=False)
     experience_level: Mapped[str] = mapped_column(String, nullable=False)

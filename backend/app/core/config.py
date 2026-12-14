@@ -6,6 +6,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = BASE_DIR.parent / ".env"
 # Resolved against the backend/ directory so the DB path does not depend on the cwd.
 DEFAULT_DATABASE_URL = f"sqlite:///{(BASE_DIR / 'interviewsim.db').as_posix()}"
+DEFAULT_AUTH_SECRET = "dev-insecure-secret-change-me"
 
 
 class Settings(BaseSettings):
@@ -19,6 +20,9 @@ class Settings(BaseSettings):
     # No default: evaluation is unavailable until a model is configured.
     LLM_MODEL: str = ""
     LLM_API_KEY: str = ""
+    AUTH_SECRET: str = DEFAULT_AUTH_SECRET
+    AUTH_TOKEN_TTL_HOURS: int = 168
+    ALLOW_ANONYMOUS: bool = True
 
 
 settings = Settings()

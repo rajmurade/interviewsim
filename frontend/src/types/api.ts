@@ -60,6 +60,18 @@ export interface Health {
   llm_configured: boolean
 }
 
+export interface User {
+  user_id: number
+  name: string
+  email: string
+  created_at: string
+}
+
+export interface AuthToken {
+  access_token: string
+  token_type: string
+}
+
 export interface QuestionPublic {
   question_id: number
   question_text: string

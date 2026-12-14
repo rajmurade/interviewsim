@@ -108,10 +108,10 @@ def test_evaluations_from_two_sessions_combine_per_topic(client, db_session):
     second = _session(db_session)
     python = _question(db_session, "python")
     sql = _question(db_session, "sql")
-    _answer(db_session, first, python, score=8)
-    _answer(db_session, first, sql, score=4)
-    _answer(db_session, second, python, score=8)
-    _answer(db_session, second, sql, score=4)
+    _answer(db_session, first, python, score=4)
+    _answer(db_session, first, sql, score=5)
+    _answer(db_session, second, python, score=4)
+    _answer(db_session, second, sql, score=5)
 
     body = client.get("/api/performance").json()
 
@@ -122,13 +122,15 @@ def test_evaluations_from_two_sessions_combine_per_topic(client, db_session):
         "answers": 4,
         "evaluated": 4,
     }
-    assert body["overall_average"] == 6.0
+    assert body["overall_average"] == 4.5
     assert body["topics"] == [
-        {"topic": "python", "answers": 2, "avg": 8.0},
-        {"topic": "sql", "answers": 2, "avg": 4.0},
+        {"topic": "python", "answers": 2, "avg": 4.0},
+        {"topic": "sql", "answers": 2, "avg": 5.0},
     ]
-    assert body["strong_topics"] == ["python"]
-    assert body["weak_topics"] == ["sql"]
+    assert body["strong_topics"] == []
+    # Ascending by average: the lowest (weakest) topic comes first.
+    assert body["weak_topics"] == ["python", "sql"]
+    assert body["topics"][0]["avg"] < body["topics"][1]["avg"]
 
     # Newest first; the completed session uses completed_at for its date.
     assert [row["session_id"] for row in body["sessions"]] == [
@@ -139,7 +141,7 @@ def test_evaluations_from_two_sessions_combine_per_topic(client, db_session):
         assert row["answered"] == 2
         assert row["evaluated"] == 2
         assert row["planned"] == 5
-        assert row["average"] == 6.0
+        assert row["average"] == 4.5
         assert row["date"].endswith("Z")
 
 

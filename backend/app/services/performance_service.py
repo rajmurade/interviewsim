@@ -98,6 +98,13 @@ def build_performance(
         overall_average=_mean(all_scores) if all_scores else None,
         topics=topics,
         strong_topics=[topic.topic for topic in topics if topic.avg >= STRONG_THRESHOLD],
-        weak_topics=[topic.topic for topic in topics if topic.avg <= REVISION_THRESHOLD],
+        # Ascending so weak_topics[0] is the weakest topic; topics itself stays alphabetical.
+        weak_topics=[
+            topic.topic
+            for topic in sorted(
+                (topic for topic in topics if topic.avg <= REVISION_THRESHOLD),
+                key=lambda topic: topic.avg,
+            )
+        ],
         sessions=session_reads,
     )

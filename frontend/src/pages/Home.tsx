@@ -43,7 +43,7 @@ const features = [
 type ContinueProgress = { answered: number; planned: number }
 
 function formatDate(value: string | null): string {
-  if (!value) return 'Not started'
+  if (!value) return '—'
   const hasZone = /[zZ]|[+-]\d\d:\d\d$/.test(value)
   const date = new Date(hasZone ? value : `${value}Z`)
   if (Number.isNaN(date.getTime())) return value
