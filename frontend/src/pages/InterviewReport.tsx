@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { OFFLINE_EXPLANATION, OfflineBanner } from '../components/OfflineBanner'
+import { OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
 import { Card } from '../components/UI/Card'
 import { Chip } from '../components/UI/Chip'
@@ -396,7 +396,7 @@ export function InterviewReport() {
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {report.overall.questions_answered > 0
-                ? OFFLINE_EXPLANATION
+                ? 'Your answers are saved. Scores and insights appear here once evaluation succeeds.'
                 : 'Finish the interview and evaluate your answers to see strengths, gaps and next steps.'}
             </p>
           </Card>

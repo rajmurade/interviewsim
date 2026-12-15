@@ -17,7 +17,7 @@ export function MarketingHeader() {
         <Link
           to="/"
           aria-label="InterviewSim home"
-          className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight text-paper transition-colors duration-150 hover:text-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          className="flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold tracking-tight text-paper transition-colors duration-150 hover:text-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
         >
           <LogoMark size={28} />
           <span className="hidden sm:inline">InterviewSim</span>

@@ -207,7 +207,7 @@ export function Dashboard() {
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 Revise {topicLabel(weakest.topic)}: {weakest.answers}{' '}
                 {weakest.answers === 1 ? 'answer' : 'answers'} averaging{' '}
-                {weakest.avg.toFixed(1)}/10.
+                {toPercent(weakest.avg)}%.
               </p>
               <Link
                 to="/setup"

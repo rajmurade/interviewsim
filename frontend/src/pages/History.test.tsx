@@ -142,14 +142,14 @@ describe('History', () => {
     expect(await screen.findByText('Your progress')).toBeInTheDocument()
     expect(within(tile('Interviews completed')).getByText('1')).toBeInTheDocument()
     expect(within(tile('Answers evaluated')).getByText('4')).toBeInTheDocument()
-    expect(within(tile('Overall average')).getByText('6.0')).toBeInTheDocument()
+    expect(within(tile('Overall average')).getByText('60%')).toBeInTheDocument()
     expect(within(tile('Weakest topic')).getByText('Sql')).toBeInTheDocument()
 
     const bar = screen.getByRole('progressbar', { name: 'Python average' })
     expect(bar).toHaveAttribute('aria-valuenow', '8')
     expect(bar.firstElementChild).toHaveStyle({ width: '80%' })
 
-    expect(screen.getByText('Revise Sql: 2 answers averaging 4.0/10.')).toBeInTheDocument()
+    expect(screen.getByText('Revise Sql: 2 answers averaging 40%.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'New Interview' })).toHaveAttribute(
       'href',
       '/setup',

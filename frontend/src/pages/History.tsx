@@ -31,7 +31,7 @@ function difficultyLabel(value: string): string {
 }
 
 function average(value: number | null): string {
-  return value === null ? '—' : value.toFixed(1)
+  return value === null ? '—' : `${toPercent(value)}%`
 }
 
 function Tile({ label, value }: { label: string; value: string }) {
@@ -199,7 +199,7 @@ export function History() {
                           </span>
                           <span className="text-xs text-muted">
                             {topic.answers} {topic.answers === 1 ? 'answer' : 'answers'} ·{' '}
-                            {topic.avg.toFixed(1)}/10
+                            {toPercent(topic.avg)}%
                           </span>
                         </div>
                         <div className="mt-2">
@@ -301,7 +301,7 @@ export function History() {
                       <li key={topic.topic} className="text-sm leading-relaxed text-muted">
                         Revise {topicLabel(topic.topic)}: {topic.answers}{' '}
                         {topic.answers === 1 ? 'answer' : 'answers'} averaging{' '}
-                        {topic.avg.toFixed(1)}/10.
+                        {toPercent(topic.avg)}%.
                       </li>
                     ))}
                   </ul>

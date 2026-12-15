@@ -57,7 +57,7 @@ describe('InterviewReport', () => {
     expect(screen.getByText(ZERO_REPORT.disclaimer)).toBeInTheDocument()
   })
 
-  it('explains an offline evaluator when answers exist but none were scored', async () => {
+  it('explains that saved answers wait for evaluation when none were scored', async () => {
     const unevaluated: Report = {
       ...ZERO_REPORT,
       overall: {
@@ -89,7 +89,7 @@ describe('InterviewReport', () => {
 
     expect(
       await screen.findByText(
-        /AI evaluation is offline\. Answers are saved, but scores and topic analysis stay empty/,
+        'Your answers are saved. Scores and insights appear here once evaluation succeeds.',
       ),
     ).toBeInTheDocument()
   })

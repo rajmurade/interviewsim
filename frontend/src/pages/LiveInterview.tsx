@@ -657,18 +657,18 @@ export function LiveInterview() {
         <div className="flex items-center gap-4">
           <Link
             to="/"
-            className="flex items-center gap-2 rounded-xl px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             <LogoMark size={22} />
             <span className="hidden sm:inline">InterviewSim</span>
           </Link>
-          <span className="text-sm font-medium text-paper">
+          <h1 className="text-sm font-medium text-paper">
             {session
               ? `${TYPE_LABELS[session.interview_type] ?? session.interview_type} · ${
                   session.difficulty
                 }`
               : '—'}
-          </span>
+          </h1>
         </div>
         <div className="flex items-center gap-3">
           <span
