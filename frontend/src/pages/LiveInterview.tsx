@@ -417,7 +417,8 @@ export function LiveInterview() {
     ? `${interviewerReply} ${questionText}`
     : questionText
   useEffect(() => {
-    if (questionId === null || muted || listening || !isSpeechSupported()) return
+    // While an answer is being evaluated, the old question is not a turn to speak.
+    if (questionId === null || pending || muted || listening || !isSpeechSupported()) return
     // Speak each turn once; the mic opening or closing must not replay it.
     const key = `${questionId}|${interviewerReply ?? ''}`
     if (spokenTurnKey.current === key) return
@@ -450,6 +451,7 @@ export function LiveInterview() {
     questionId,
     interviewerReply,
     spokenTurn,
+    pending,
     muted,
     session?.mode,
     completed,
@@ -525,7 +527,6 @@ export function LiveInterview() {
     setStaleNotice(false)
     setLastEvaluation(null)
     setEvaluationUnavailable(false)
-    setInterviewerReply(null)
     cancelSpeech()
     setSpeaking(false)
     try {

@@ -760,6 +760,81 @@ describe('LiveInterview', () => {
     )
   })
 
+  it('does not re-speak the answered question while the next turn is being evaluated', async () => {
+    const speech = stubSpeech()
+    const QUESTION_3: QuestionPublic = {
+      ...QUESTION_2,
+      question_id: 3,
+      question_text: 'How do Python generators differ from lists?',
+    }
+    let responseCalls = 0
+    let questionCalls = 0
+    let releaseSecondEvaluation: (() => void) | null = null
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const url = input
+      const method = init?.method ?? 'GET'
+      if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(SESSION)
+      if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(
+          questionCalls === 1 ? QUESTION_1 : questionCalls === 2 ? QUESTION_2 : QUESTION_3,
+        )
+      }
+      if (url === `${API}/api/interviews/7/responses`) {
+        responseCalls += 1
+        return jsonResponse({ response_id: responseCalls === 1 ? 11 : 12 })
+      }
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      if (url === `${API}/api/responses/12/evaluate`) {
+        // Hold the second evaluation open so any stray re-speak is visible.
+        return new Promise<Response>((resolve) => {
+          releaseSecondEvaluation = () => resolve(jsonResponse(EVALUATION))
+        })
+      }
+      if (url === `${API}/health`) return jsonResponse({ status: 'ok', llm_configured: true })
+      throw new Error(`unexpected request ${method} ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
+      target: { value: 'Lists are mutable, tuples are immutable.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+    await screen.findByText(QUESTION_2.question_text)
+    await waitFor(() =>
+      expect(speech.spoken).toEqual([
+        QUESTION_1.question_text,
+        `${EVALUATION.interviewer_reply} ${QUESTION_2.question_text}`,
+      ]),
+    )
+
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
+      target: { value: 'Decorators wrap a function.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    await waitFor(() => expect(releaseSecondEvaluation).not.toBeNull())
+    // While the evaluation is pending the finished turn must stay silent.
+    expect(speech.spoken).toEqual([
+      QUESTION_1.question_text,
+      `${EVALUATION.interviewer_reply} ${QUESTION_2.question_text}`,
+    ])
+
+    act(() => releaseSecondEvaluation?.())
+    expect(await screen.findByText(QUESTION_3.question_text)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(speech.spoken).toEqual([
+        QUESTION_1.question_text,
+        `${EVALUATION.interviewer_reply} ${QUESTION_2.question_text}`,
+        `${EVALUATION.interviewer_reply} ${QUESTION_3.question_text}`,
+      ]),
+    )
+  })
+
   it('auto-listens after the reply when the answer came from the mic', async () => {
     const speech = stubSpeech()
     const recognitions = stubRecognition()
