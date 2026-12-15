@@ -27,7 +27,9 @@ END_OUTPUT = {
     "incorrect_claims": [],
     "understanding_level": "strong",
     "next_action": "end",
+    "interviewer_reply": "That's a clear answer.",
     "follow_up_question": None,
+    "topic": "fundamentals",
     "feedback": "Correct distinction.",
 }
 

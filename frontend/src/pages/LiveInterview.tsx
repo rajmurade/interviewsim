@@ -19,6 +19,7 @@ import {
   submitResponse,
 } from '../services/api'
 import { cancel as cancelSpeech, isSpeechSupported, speak } from '../services/speech'
+import type { SpeakResult } from '../services/speech'
 import {
   isSpeechInputSupported,
   start as startSpeechInput,
@@ -160,6 +161,7 @@ export function LiveInterview() {
   const [interimTranscript, setInterimTranscript] = useState('')
   const [speechInputError, setSpeechInputError] = useState<string | null>(null)
   const [photoAvailable, setPhotoAvailable] = useState<boolean | null>(null)
+  const [interviewerReply, setInterviewerReply] = useState<string | null>(null)
   const loggedFallback = useRef(false)
   const speechRun = useRef(0)
   const recognition = useRef<SpeechInputHandle | null>(null)
@@ -167,6 +169,12 @@ export function LiveInterview() {
   const wasListening = useRef(false)
   const speechErrorShown = useRef(false)
   const answerRef = useRef<HTMLTextAreaElement | null>(null)
+  // Voice flow bookkeeping: whether this answer came from the mic, and whether
+  // the next interviewer turn may reopen it.
+  const answerByVoice = useRef(false)
+  const autoListenNext = useRef(false)
+  const spokenTurnKey = useRef<string | null>(null)
+  const startListeningRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     let active = true
@@ -196,13 +204,14 @@ export function LiveInterview() {
     }
   }, [])
 
-  const runSpeech = useCallback(async (text: string) => {
+  const runSpeech = useCallback(async (text: string): Promise<SpeakResult> => {
     const run = ++speechRun.current
     setSpeaking(true)
     const result = await speak(text)
-    if (speechRun.current !== run) return
+    if (speechRun.current !== run) return 'cancelled'
     setSpeaking(false)
     if (result === 'blocked') setSpeechBlocked(true)
+    return result
   }, [])
 
   const finishListening = useCallback((focusAnswer: boolean) => {
@@ -249,6 +258,7 @@ export function LiveInterview() {
           resetSilenceTimer()
         },
         onFinal: (text) => {
+          answerByVoice.current = true
           setAnswer((previous) => {
             const joined =
               previous.trim().length > 0 ? `${previous.trimEnd()} ${text}` : text
@@ -285,6 +295,11 @@ export function LiveInterview() {
     resetSilenceTimer()
   }
 
+  // Auto-listen calls the newest startListening without re-running the turn effect.
+  useEffect(() => {
+    startListeningRef.current = startListening
+  })
+
   useEffect(() => {
     let active = true
     reset()
@@ -296,6 +311,9 @@ export function LiveInterview() {
     setQuestionsPlanned(null)
     setGreeting(true)
     setStaleNotice(false)
+    setInterviewerReply(null)
+    answerByVoice.current = false
+    autoListenNext.current = false
 
     async function load() {
       if (!validId) {
@@ -394,15 +412,49 @@ export function LiveInterview() {
 
   const questionId = currentQuestion?.question_id ?? null
   const questionText = currentQuestion?.question_text ?? ''
+  // Reply and question are spoken as one interviewer turn, reply first.
+  const spokenTurn = interviewerReply
+    ? `${interviewerReply} ${questionText}`
+    : questionText
   useEffect(() => {
     if (questionId === null || muted || listening || !isSpeechSupported()) return
-    void runSpeech(questionText)
+    // Speak each turn once; the mic opening or closing must not replay it.
+    const key = `${questionId}|${interviewerReply ?? ''}`
+    if (spokenTurnKey.current === key) return
+    spokenTurnKey.current = key
+    let active = true
+    void (async () => {
+      const result = await runSpeech(spokenTurn)
+      if (!active || result !== 'spoken') return
+      if (
+        session?.mode === 'voice' &&
+        !completed &&
+        !muted &&
+        autoListenNext.current &&
+        isSpeechInputSupported()
+      ) {
+        startListeningRef.current()
+      }
+    })()
     return () => {
+      active = false
+      spokenTurnKey.current = null
       speechRun.current += 1
       cancelSpeech()
       setSpeaking(false)
     }
-  }, [questionId, questionText, muted, listening, runSpeech])
+  // `listening` is deliberately read but not in deps: opening the mic cancels the
+  // speech and must not replay the same turn when it closes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    questionId,
+    interviewerReply,
+    spokenTurn,
+    muted,
+    session?.mode,
+    completed,
+    runSpeech,
+  ])
 
   // Leaving the screen must always stop the voice, even if nothing is being spoken.
   useEffect(() => cancelSpeech, [])
@@ -473,6 +525,7 @@ export function LiveInterview() {
     setStaleNotice(false)
     setLastEvaluation(null)
     setEvaluationUnavailable(false)
+    setInterviewerReply(null)
     cancelSpeech()
     setSpeaking(false)
     try {
@@ -483,16 +536,22 @@ export function LiveInterview() {
       )
       incrementAnswered()
       setAnswer('')
+      // A voiced answer keeps the hands-free loop going; a typed one does not.
+      autoListenNext.current = answerByVoice.current
+      answerByVoice.current = false
 
+      let reply: string | null = null
       try {
         const evaluation = await evaluateResponse(submitted.response_id)
         setLastEvaluation(evaluation)
+        reply = evaluation.interviewer_reply ?? null
       } catch {
         // Evaluation never blocks the interview; the answer is already stored.
         setEvaluationUnavailable(true)
       }
 
-      await loadServerQuestion(session.session_id)
+      const ended = await loadServerQuestion(session.session_id)
+      setInterviewerReply(ended ? null : reply)
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409) {
         try {
@@ -503,6 +562,7 @@ export function LiveInterview() {
             setCompleted(true)
           } else {
             const completedNow = await loadServerQuestion(session.session_id)
+            setInterviewerReply(null)
             if (!completedNow) {
               // Keep the typed text: it belonged to the earlier question, but
               // discarding it would lose work the candidate can still reuse.
@@ -709,6 +769,11 @@ export function LiveInterview() {
                           {AVATAR_LABELS[avatarState]}
                         </span>
                       </div>
+                      {interviewerReply ? (
+                        <p className="mb-1 text-xs leading-relaxed text-muted line-clamp-2">
+                          {interviewerReply}
+                        </p>
+                      ) : null}
                       <p className="text-sm leading-relaxed line-clamp-3">
                         {questionText}
                       </p>
@@ -720,7 +785,7 @@ export function LiveInterview() {
                     <IconButton
                       aria-label="Hear the question"
                       disabled={!currentQuestion || speaking || muted}
-                      onClick={() => void runSpeech(questionText)}
+                      onClick={() => void runSpeech(spokenTurn)}
                     >
                       <HearIcon />
                     </IconButton>

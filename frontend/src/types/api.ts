@@ -109,6 +109,8 @@ export interface Evaluation {
   next_action: string
   follow_up_question: string | null
   feedback: string
+  /** POST only: the interviewer's spoken reaction. GET returns null. */
+  interviewer_reply: string | null
 }
 
 export interface ReportOverall {

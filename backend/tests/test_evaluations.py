@@ -33,7 +33,9 @@ VALID_OUTPUT = {
     "incorrect_claims": [],
     "understanding_level": "good",
     "next_action": "next_topic",
+    "interviewer_reply": "You drew a clear line between mutability and identity.",
     "follow_up_question": None,
+    "topic": "fundamentals",
     "feedback": "Solid answer; add the tuple comparison.",
 }
 
@@ -124,10 +126,12 @@ def test_valid_evaluation_is_stored(client):
     assert body["next_action"] == "next_topic"
     assert body["follow_up_question"] is None
     assert body["feedback"] == VALID_OUTPUT["feedback"]
+    assert body["interviewer_reply"] == VALID_OUTPUT["interviewer_reply"]
 
     fetched = client.get(f"/api/responses/{response_id}/evaluation")
     assert fetched.status_code == 200
-    assert fetched.json() == body
+    # The spoken reply is returned by POST only; it is never stored.
+    assert fetched.json() == {**body, "interviewer_reply": None}
     assert fake.calls == 1
 
 
@@ -249,7 +253,7 @@ def test_follow_up_action_serves_a_session_scoped_question(client, db_session):
     assert row.session_id == session_id
     assert row.category == "python"
     assert row.interview_type == "technical"
-    assert row.topic == first["topic"]
+    assert row.topic == VALID_OUTPUT["topic"]
     assert row.difficulty == "easy"
     assert row.expected_concepts == []
     assert row.evaluation_rubric == {}
@@ -522,3 +526,135 @@ def test_float_score_returns_502_and_stores_nothing(client, db_session):
         ).all()
         == []
     )
+
+
+def test_any_non_end_action_serves_the_model_question(client, db_session):
+    next_question_text = "How would you measure the cost of that approach?"
+    fake = FakeLLM(
+        {
+            **VALID_OUTPUT,
+            "next_action": "harder",
+            "follow_up_question": next_question_text,
+        }
+    )
+    _use(fake)
+    session_id = _started_session(client)
+    _answer_and_evaluate(client, session_id)
+
+    served = _current(client, session_id)
+
+    assert served["question_text"] == next_question_text
+    assert db_session.get(Question, served["question_id"]).session_id == session_id
+
+
+def test_model_question_is_used_for_a_next_topic_turn(client, db_session):
+    next_question_text = "Which data structure would you reach for next?"
+    fake = FakeLLM(
+        {
+            **VALID_OUTPUT,
+            "next_action": "next_topic",
+            "follow_up_question": next_question_text,
+        }
+    )
+    _use(fake)
+    session_id = _started_session(client)
+    _answer_and_evaluate(client, session_id)
+
+    assert _current(client, session_id)["question_text"] == next_question_text
+
+
+def test_missing_model_question_falls_back_to_the_bank(client, db_session):
+    fake = FakeLLM({**VALID_OUTPUT, "next_action": "next_topic", "follow_up_question": None})
+    _use(fake)
+    session_id = _started_session(client)
+    _answer_and_evaluate(client, session_id)
+
+    question = _current(client, session_id)
+
+    assert db_session.get(Question, question["question_id"]).session_id is None
+
+
+def test_model_topic_is_stored_and_invalid_topics_fall_back(client, db_session):
+    fake = FakeLLM(
+        {
+            **VALID_OUTPUT,
+            "next_action": "next_topic",
+            "follow_up_question": "What does a set guarantee?",
+            "topic": "oop",
+        }
+    )
+    _use(fake)
+    session_id = _started_session(client)
+    _answer_and_evaluate(client, session_id)
+
+    served = _current(client, session_id)
+    assert db_session.get(Question, served["question_id"]).topic == "oop"
+
+    invalid = FakeLLM(
+        {
+            **VALID_OUTPUT,
+            "next_action": "next_topic",
+            "follow_up_question": "What does a set guarantee?",
+            "topic": "astrology",
+        }
+    )
+    _use(invalid)
+    other_session = _started_session(client)
+    answered = _answer_and_evaluate(client, other_session)
+
+    served = _current(client, other_session)
+    assert db_session.get(Question, served["question_id"]).topic == answered["topic"]
+
+
+def test_previous_turns_reach_the_prompt(client):
+    first = {**VALID_OUTPUT, "next_action": "next_topic", "follow_up_question": None}
+    fake = FakeLLM(first, first)
+    _use(fake)
+    session_id = _started_session(client)
+
+    first_question = _answer_and_evaluate(client, session_id)
+    _answer_and_evaluate(client, session_id)
+
+    _, user = fake.prompts[1]
+    transcript = user.split("<transcript>\n", 1)[1].split("\n</transcript>", 1)[0]
+    assert first_question["question_text"] in transcript
+    assert "A list is mutable; a tuple is immutable." in transcript
+    assert user.count("<candidate_answer>") == 1
+
+
+def test_generated_questions_still_complete_at_the_budget(client, db_session):
+    payloads = [
+        {
+            **VALID_OUTPUT,
+            "next_action": "next_topic",
+            "follow_up_question": f"Generated question number {index}?",
+        }
+        for index in range(1, 6)
+    ]
+    fake = FakeLLM(*payloads)
+    _use(fake)
+    session_id = _started_session(client, duration=10)  # 10 minutes -> 5 questions
+
+    for _ in range(5):
+        _answer_and_evaluate(client, session_id)
+
+    session = client.get(f"/api/interviews/{session_id}").json()
+    assert session["status"] == "completed"
+    assert fake.calls == 5
+    assert client.get(f"/api/interviews/{session_id}/current-question").status_code == 409
+
+
+def test_502_leaves_the_answer_saved(client, db_session):
+    fake = FakeLLM({"scores": {}}, {"scores": {}})
+    _use(fake)
+    session_id = _started_session(client)
+    current = _current(client, session_id)
+    submitted = client.post(
+        f"/api/interviews/{session_id}/responses",
+        json={"question_id": current["question_id"], "response_text": "Saved anyway."},
+    ).json()
+
+    response = client.post(f"/api/responses/{submitted['response_id']}/evaluate")
+
+    assert response.status_code == 502
+    assert db_session.get(Response, submitted["response_id"]) is not None

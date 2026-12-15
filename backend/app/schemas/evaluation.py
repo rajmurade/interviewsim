@@ -26,7 +26,11 @@ class EvaluationOutput(BaseModel):
     incorrect_claims: ConceptList
     understanding_level: UnderstandingLevel
     next_action: NextAction
-    follow_up_question: Annotated[str, StringConstraints(max_length=500)] | None
+    # Spoken reaction to the answer; returned by POST only, never stored.
+    interviewer_reply: Annotated[str, StringConstraints(max_length=240)]
+    # The next question for every turn that does not end, not only follow-ups.
+    follow_up_question: Annotated[str, StringConstraints(max_length=400)] | None
+    topic: Annotated[str, StringConstraints(max_length=64)]
     feedback: Annotated[str, StringConstraints(max_length=2000)]
 
 
@@ -48,3 +52,5 @@ class EvaluationRead(BaseModel):
     next_action: str
     follow_up_question: str | None
     feedback: str
+    # POST only: the model's spoken reaction. GET always returns null.
+    interviewer_reply: str | None = None

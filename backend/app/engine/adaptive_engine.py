@@ -2,7 +2,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database.models import Evaluation, InterviewSession, Question, Response
-from app.engine.question_engine import select_next_question
+from app.engine.question_engine import JOB_ROLE_TOPICS, select_next_question
 
 SCORE_COLUMNS = (
     "correctness_score",
@@ -13,7 +13,6 @@ SCORE_COLUMNS = (
     "communication_score",
 )
 FIXED_DIFFICULTIES = {"easy", "medium", "hard"}
-FOLLOW_UP_ACTIONS = {"follow_up", "clarify"}
 WEAK_TOPIC_THRESHOLD = 6.0
 TRAILING_PUNCTUATION = ".?!,;:"
 
@@ -107,9 +106,12 @@ def should_end(latest: Evaluation | None) -> bool:
     return latest is not None and latest.next_action == "end"
 
 
-def _follow_up_question(db: Session, session: InterviewSession) -> Question | None:
+def _follow_up_question(
+    db: Session, session: InterviewSession, reply_topic: str | None = None
+) -> Question | None:
     latest = latest_evaluation(db, session)
-    if latest is None or latest.next_action not in FOLLOW_UP_ACTIONS:
+    # Every non-end turn now carries the interviewer's next question.
+    if latest is None or latest.next_action == "end":
         return None
     text = (latest.follow_up_question or "").strip()
     if not text:
@@ -138,9 +140,14 @@ def _follow_up_question(db: Session, session: InterviewSession) -> Question | No
     if answered_question is None:
         return None
 
+    # Only a topic the role actually uses is trusted; anything else falls back
+    # to the topic of the question that was just answered.
+    allowed = {*JOB_ROLE_TOPICS[session.job_role], "general"}
+    topic = reply_topic if reply_topic in allowed else answered_question.topic
+
     follow_up = Question(
         category=session.job_role,
-        topic=answered_question.topic,
+        topic=topic,
         difficulty=effective_difficulty(db, session),
         interview_type=session.interview_type,
         question_text=text,
@@ -154,9 +161,12 @@ def _follow_up_question(db: Session, session: InterviewSession) -> Question | No
 
 
 def next_question(
-    db: Session, session: InterviewSession, asked_question_ids: list[int]
+    db: Session,
+    session: InterviewSession,
+    asked_question_ids: list[int],
+    reply_topic: str | None = None,
 ) -> Question | None:
-    follow_up = _follow_up_question(db, session)
+    follow_up = _follow_up_question(db, session, reply_topic)
     if follow_up is not None:
         return follow_up
     return select_next_question(

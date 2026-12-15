@@ -104,17 +104,24 @@ const EVALUATION: Evaluation = {
   next_action: 'continue',
   follow_up_question: null,
   feedback: 'Clear distinction between mutability and identity.',
+  interviewer_reply:
+    'You made the mutability difference very clear. Let me push on that a little.',
 }
 
 interface SpeechStub {
   spoken: string[]
   cancel: ReturnType<typeof vi.fn>
+  finish: () => void
+  fail: (reason: string) => void
 }
 
 function stubSpeech(): SpeechStub {
   const spoken: string[] = []
   const cancel = vi.fn()
-  let active: { onerror?: (event: SpeechSynthesisErrorEvent) => void } | null = null
+  let active: {
+    onend?: (() => void) | null
+    onerror?: (event: SpeechSynthesisErrorEvent) => void
+  } | null = null
 
   class FakeUtterance {
     text: string
@@ -132,7 +139,11 @@ function stubSpeech(): SpeechStub {
     getVoices: () => [{ lang: 'en-GB', name: 'Test voice' }],
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    speak: (utterance: { text: string; onerror?: (event: SpeechSynthesisErrorEvent) => void }) => {
+    speak: (utterance: {
+      text: string
+      onend?: () => void
+      onerror?: (event: SpeechSynthesisErrorEvent) => void
+    }) => {
       spoken.push(utterance.text)
       active = utterance
     },
@@ -142,7 +153,13 @@ function stubSpeech(): SpeechStub {
     },
   })
 
-  return { spoken, cancel }
+  return {
+    spoken,
+    cancel,
+    finish: () => active?.onend?.(),
+    fail: (reason: string) =>
+      active?.onerror?.({ error: reason } as SpeechSynthesisErrorEvent),
+  }
 }
 
 interface StubSpeechResult {
@@ -209,10 +226,12 @@ function voiceFetch(
   extra: (url: string, method: string) => Response | null = () => null,
 ) {
   return liveFetch((url, method) => {
+    const handled = extra(url, method)
+    if (handled) return handled
     if (url === `${API}/api/interviews/7` && method === 'GET') return jsonResponse(VOICE_SESSION)
     if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
     if (url === `${API}/api/interviews/7/current-question`) return jsonResponse(QUESTION_1)
-    return extra(url, method)
+    return null
   })
 }
 
@@ -696,6 +715,223 @@ describe('LiveInterview', () => {
       screen.queryByRole('button', { name: 'Speak your answer' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/Speech is processed by your browser/)).not.toBeInTheDocument()
+  })
+
+  it('shows the reply above the next question and speaks them as one turn', async () => {
+    const speech = stubSpeech()
+    let questionCalls = 0
+    vi.stubGlobal(
+      'fetch',
+      liveFetch((url, method) => {
+        if (url === `${API}/api/interviews/7` && method === 'GET') {
+          return jsonResponse(SESSION)
+        }
+        if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+        if (url === `${API}/api/interviews/7/current-question`) {
+          questionCalls += 1
+          return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+        }
+        if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+        if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+        return null
+      }),
+    )
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
+      target: { value: 'A list is mutable; a tuple is immutable.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    const reply = await screen.findByText(EVALUATION.interviewer_reply as string)
+    const question = await screen.findByText(QUESTION_2.question_text)
+    // The reply sits above the question in the caption bubble.
+    expect(
+      reply.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    await waitFor(() =>
+      expect(speech.spoken).toEqual([
+        QUESTION_1.question_text,
+        `${EVALUATION.interviewer_reply} ${QUESTION_2.question_text}`,
+      ]),
+    )
+  })
+
+  it('auto-listens after the reply when the answer came from the mic', async () => {
+    const speech = stubSpeech()
+    const recognitions = stubRecognition()
+    let questionCalls = 0
+    vi.stubGlobal('fetch', voiceFetch((url) => {
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+      }
+      if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      return null
+    }))
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    act(() => {
+      recognitions[0].onresult?.(speechResults('A list is mutable.', null))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(speech.spoken).toContain(
+        `${EVALUATION.interviewer_reply} ${QUESTION_2.question_text}`,
+      ),
+    )
+    // The mic stays closed until the interviewer turn finishes.
+    expect(recognitions).toHaveLength(1)
+
+    act(() => speech.finish())
+
+    await waitFor(() => expect(recognitions).toHaveLength(2))
+    expect(recognitions[1].start).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not auto-listen when the answer was typed', async () => {
+    const speech = stubSpeech()
+    const recognitions = stubRecognition()
+    let questionCalls = 0
+    vi.stubGlobal('fetch', voiceFetch((url) => {
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+      }
+      if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      return null
+    }))
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
+      target: { value: 'Typed answer.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(speech.spoken).toContain(
+        `${EVALUATION.interviewer_reply} ${QUESTION_2.question_text}`,
+      ),
+    )
+    act(() => speech.finish())
+
+    expect(recognitions).toHaveLength(0)
+  })
+
+  it('does not auto-listen when the candidate muted the interviewer', async () => {
+    localStorage.setItem('interviewsim.muted', 'true')
+    const speech = stubSpeech()
+    const recognitions = stubRecognition()
+    let questionCalls = 0
+    vi.stubGlobal('fetch', voiceFetch((url) => {
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+      }
+      if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      return null
+    }))
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    act(() => {
+      recognitions[0].onresult?.(speechResults('A list is mutable.', null))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
+    expect(speech.spoken).toHaveLength(0)
+    expect(recognitions).toHaveLength(1)
+  })
+
+  it('does not auto-listen after a cancelled interviewer turn', async () => {
+    const speech = stubSpeech()
+    const recognitions = stubRecognition()
+    let questionCalls = 0
+    vi.stubGlobal('fetch', voiceFetch((url) => {
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return jsonResponse(questionCalls === 1 ? QUESTION_1 : QUESTION_2)
+      }
+      if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      return null
+    }))
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    act(() => {
+      recognitions[0].onresult?.(speechResults('A list is mutable.', null))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText(QUESTION_2.question_text)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(speech.spoken).toContain(
+        `${EVALUATION.interviewer_reply} ${QUESTION_2.question_text}`,
+      ),
+    )
+    act(() => speech.fail('canceled'))
+
+    expect(recognitions).toHaveLength(1)
+  })
+
+  it('does not auto-listen when the answer completed the session', async () => {
+    const speech = stubSpeech()
+    const recognitions = stubRecognition()
+    let questionCalls = 0
+    let sessionCalls = 0
+    vi.stubGlobal('fetch', voiceFetch((url, method) => {
+      if (url === `${API}/api/interviews/7` && method === 'GET') {
+        sessionCalls += 1
+        return jsonResponse(
+          sessionCalls === 1
+            ? VOICE_SESSION
+            : { ...VOICE_SESSION, status: 'completed', completed_at: '2026-01-01T10:05:00' },
+        )
+      }
+      if (url === `${API}/api/interviews/7/current-question`) {
+        questionCalls += 1
+        return questionCalls === 1
+          ? jsonResponse(QUESTION_1)
+          : jsonResponse({ detail: 'Session completed' }, 409)
+      }
+      if (url === `${API}/api/interviews/7/responses`) return jsonResponse({ response_id: 11 })
+      if (url === `${API}/api/responses/11/evaluate`) return jsonResponse(EVALUATION)
+      return null
+    }))
+
+    renderLive()
+
+    expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    act(() => {
+      recognitions[0].onresult?.(speechResults('A list is mutable.', null))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+
+    expect(await screen.findByText('Interview complete')).toBeInTheDocument()
+    act(() => speech.finish())
+
+    expect(recognitions).toHaveLength(1)
   })
 
   it('stays idle and shows a message when recognition cannot start', async () => {

@@ -1,14 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, Response as FastAPIResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user_optional
 from app.api.interviews import get_session_or_404
+from app.api.questions import asked_question_ids
 from app.database.db import get_db
 from app.database.models import Evaluation, Question, Response, User, utcnow
 from app.engine import adaptive_engine
 from app.engine.evaluation_engine import EvaluationError, evaluate_answer
+from app.engine.question_engine import QUESTION_BUDGETS
 from app.schemas.evaluation import EvaluationRead
 from app.services.llm_service import LLMClient, LLMError, get_llm
 
@@ -41,12 +43,40 @@ def evaluate_response(
     if question is None:
         raise HTTPException(status_code=404, detail="Question or session not found")
 
+    # Last three turns give the model the conversation it is continuing.
+    previous = db.execute(
+        select(
+            Question.question_text,
+            Response.response_text,
+            Response.response_transcript,
+        )
+        .join(Response, Response.question_id == Question.question_id)
+        .where(
+            Response.session_id == interview.session_id,
+            Response.response_id != response_id,
+        )
+        .order_by(Response.response_id.desc())
+        .limit(3)
+    ).all()
+    history = [
+        (asked, said or transcript or "")
+        for asked, said, transcript in reversed(previous)
+    ]
+    answered = db.scalar(
+        select(func.count())
+        .select_from(Response)
+        .where(Response.session_id == interview.session_id)
+    )
+    remaining = max(0, QUESTION_BUDGETS[interview.duration] - (answered or 0))
+
     try:
         result = evaluate_answer(
             llm,
             question,
             interview,
             answer.response_text or answer.response_transcript or "",
+            history=history,
+            remaining=remaining,
         )
     except (LLMError, EvaluationError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -90,7 +120,31 @@ def evaluate_response(
             interview.completed_at = utcnow()
         interview.current_question_id = None
         db.commit()
-    return evaluation
+    elif interview.status == "in_progress" and interview.current_question_id is None:
+        # Pick the next question here so the model's topic survives to the row;
+        # the topic is not stored on the evaluation.
+        newest = db.scalar(
+            select(func.max(Response.response_id)).where(
+                Response.session_id == interview.session_id
+            )
+        )
+        if newest == response_id:
+            next_up = adaptive_engine.next_question(
+                db,
+                interview,
+                asked_question_ids(db, interview),
+                reply_topic=result.topic,
+            )
+            if next_up is None:
+                interview.status = "completed"
+                interview.completed_at = utcnow()
+                interview.current_question_id = None
+            else:
+                interview.current_question_id = next_up.question_id
+            db.commit()
+
+    read = EvaluationRead.model_validate(evaluation)
+    return read.model_copy(update={"interviewer_reply": result.interviewer_reply})
 
 
 @router.get("/{response_id}/evaluation", response_model=EvaluationRead)

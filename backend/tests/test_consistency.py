@@ -15,7 +15,9 @@ def _output(**scores: int) -> EvaluationOutput:
             "incorrect_claims": [],
             "understanding_level": "good",
             "next_action": "next_topic",
+            "interviewer_reply": "Good, that covers it.",
             "follow_up_question": None,
+            "topic": "fundamentals",
             "feedback": "Feedback.",
         }
     )
