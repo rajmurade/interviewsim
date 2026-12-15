@@ -127,11 +127,12 @@ def test_valid_evaluation_is_stored(client):
     assert body["follow_up_question"] is None
     assert body["feedback"] == VALID_OUTPUT["feedback"]
     assert body["interviewer_reply"] == VALID_OUTPUT["interviewer_reply"]
+    assert body["topic"] == VALID_OUTPUT["topic"]
 
     fetched = client.get(f"/api/responses/{response_id}/evaluation")
     assert fetched.status_code == 200
-    # The spoken reply is returned by POST only; it is never stored.
-    assert fetched.json() == {**body, "interviewer_reply": None}
+    # The spoken reply and topic are returned by POST only; neither is stored.
+    assert fetched.json() == {**body, "interviewer_reply": None, "topic": None}
     assert fake.calls == 1
 
 

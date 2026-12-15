@@ -106,6 +106,7 @@ const EVALUATION: Evaluation = {
   feedback: 'Clear distinction between mutability and identity.',
   interviewer_reply:
     'You made the mutability difference very clear. Let me push on that a little.',
+  topic: 'fundamentals',
 }
 
 interface SpeechStub {

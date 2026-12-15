@@ -144,7 +144,9 @@ def evaluate_response(
             db.commit()
 
     read = EvaluationRead.model_validate(evaluation)
-    return read.model_copy(update={"interviewer_reply": result.interviewer_reply})
+    return read.model_copy(
+        update={"interviewer_reply": result.interviewer_reply, "topic": result.topic}
+    )
 
 
 @router.get("/{response_id}/evaluation", response_model=EvaluationRead)

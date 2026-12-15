@@ -111,6 +111,8 @@ export interface Evaluation {
   feedback: string
   /** POST only: the interviewer's spoken reaction. GET returns null. */
   interviewer_reply: string | null
+  /** POST only: the model's next topic. GET returns null. */
+  topic: string | null
 }
 
 export interface ReportOverall {

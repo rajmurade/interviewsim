@@ -52,5 +52,6 @@ class EvaluationRead(BaseModel):
     next_action: str
     follow_up_question: str | None
     feedback: str
-    # POST only: the model's spoken reaction. GET always returns null.
+    # POST only: the model's spoken reaction and chosen topic. GET returns null.
     interviewer_reply: str | None = None
+    topic: str | None = None
