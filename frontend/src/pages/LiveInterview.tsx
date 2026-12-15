@@ -679,7 +679,8 @@ export function LiveInterview() {
             {formatTimer(elapsedSeconds)}
           </span>
           <span className="text-sm text-muted">
-            Question {answeredCount + 1} / {planned ?? '—'}
+            Question {Math.min(answeredCount + 1, planned ?? answeredCount + 1)} /{' '}
+            {planned ?? '—'}
           </span>
         </div>
       </header>
