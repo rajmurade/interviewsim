@@ -1,6 +1,6 @@
 interface DonutProps {
-  /** 0–100. */
-  value: number
+  /** 0–100, or null when nothing has been evaluated. */
+  value: number | null
   /** Ring thickness in px. */
   thickness?: number
   label?: string
@@ -20,7 +20,7 @@ export function Donut({
   tone = 'teal',
   size = 120,
 }: DonutProps) {
-  const bounded = Math.min(100, Math.max(0, value))
+  const bounded = value === null ? 0 : Math.min(100, Math.max(0, value))
   const radius = (size - thickness) / 2
   const circumference = 2 * Math.PI * radius
   const dash = (bounded / 100) * circumference
@@ -32,7 +32,13 @@ export function Donut({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         role="img"
-        aria-label={label ? `${label}: ${bounded}%` : `${bounded}%`}
+        aria-label={
+          value === null
+            ? `${label ?? 'Score'}: not evaluated`
+            : label
+              ? `${label}: ${bounded}%`
+              : `${bounded}%`
+        }
         className="-rotate-90"
       >
         <circle
@@ -57,8 +63,10 @@ export function Donut({
         ) : null}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-xl font-semibold tabular-nums text-paper">{bounded}%</span>
-        {label ? <span className="text-xs text-muted">{label}</span> : null}
+        <span className="text-3xl font-semibold tabular-nums text-paper">
+          {value === null ? '—' : `${bounded}%`}
+        </span>
+        {label ? <span className="mt-1 text-xs text-muted">{label}</span> : null}
       </div>
     </div>
   )

@@ -19,6 +19,14 @@ const LEVEL_LABELS: Record<string, string> = {
   advanced: 'Advanced',
 }
 
+const TYPE_LABELS: Record<string, string> = {
+  technical: 'Technical interview',
+  hr: 'HR interview',
+  behavioural: 'Behavioural interview',
+  coding: 'Coding interview',
+  mixed: 'Mixed interview',
+}
+
 function titleCase(value: string): string {
   const spaced = value.replaceAll('_', ' ')
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
@@ -37,6 +45,11 @@ export function roleLabel(value: string): string {
 /** Turn a stored experience level id into label text. */
 export function levelLabel(value: string): string {
   return LEVEL_LABELS[value] ?? titleCase(value)
+}
+
+/** Turn a stored interview type id into label text. */
+export function typeLabel(value: string): string {
+  return TYPE_LABELS[value] ?? titleCase(value)
 }
 
 function parseUtc(value: string): Date {

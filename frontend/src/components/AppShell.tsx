@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-ink text-paper">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-panel-strong/70 px-3 py-5 backdrop-blur lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-panel-strong/70 px-3 py-5 backdrop-blur lg:flex print:hidden">
         <Link
           to="/"
           className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-base font-semibold tracking-tight text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="fixed inset-x-0 top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-panel-strong/90 px-3 backdrop-blur lg:hidden">
+      <div className="fixed inset-x-0 top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-panel-strong/90 px-3 backdrop-blur lg:hidden print:hidden">
         <Link
           to="/"
           aria-label="InterviewSim home"
@@ -199,9 +199,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </div>
 
-      <div className="px-4 pb-16 pt-24 sm:px-6 lg:pl-[17rem] lg:pr-8 lg:pt-8">
+      <div className="px-4 pb-16 pt-24 sm:px-6 lg:pl-[17rem] lg:pr-8 lg:pt-8 print:p-0">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
-        <footer className="mx-auto mt-16 w-full max-w-6xl border-t border-line pt-6 text-xs text-muted">
+        <footer className="mx-auto mt-16 w-full max-w-6xl border-t border-line pt-6 text-xs text-muted print:hidden">
           Text-mode practice interviews. Practice feedback, not a hiring decision.
         </footer>
       </div>

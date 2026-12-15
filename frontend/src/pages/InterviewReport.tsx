@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { OFFLINE_EXPLANATION, OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
+import { Card } from '../components/UI/Card'
+import { Chip } from '../components/UI/Chip'
+import { Donut } from '../components/UI/Donut'
+import { ProgressBar } from '../components/UI/ProgressBar'
 import { SkeletonStatus } from '../components/UI/Skeleton'
 import {
   ApiError,
@@ -10,18 +14,55 @@ import {
   getSession,
   startSession,
 } from '../services/api'
+import { levelLabel, roleLabel, topicLabel, typeLabel } from '../lib/format'
+import { toPercent } from '../lib/score'
 import type {
   Difficulty,
   Duration,
   ExperienceLevel,
+  InterviewSession,
   InterviewType,
   JobRole,
   Mode,
   Report,
 } from '../types/api'
 
-function formatScore(value: number): string {
-  return value.toFixed(1)
+const ANSWER_SCORES = [
+  ['Technical Knowledge', 'correctness'],
+  ['Problem Solving', 'reasoning'],
+  ['Communication', 'communication'],
+  ['Conceptual Understanding', 'understanding'],
+  ['Completeness', 'completeness'],
+  ['Practical Application', 'practical_application'],
+] as const
+
+const quietLink =
+  'inline-flex min-h-11 items-center rounded-md px-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink'
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+      <path d="m5 12.5 4.5 4.5L19 7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function WarningIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" className="h-4 w-4">
+      <path d="M12 4 3.5 19.5h17L12 4Z" strokeLinejoin="round" />
+      <path d="M12 9.5v4M12 16.5h.01" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-line pb-2.5">
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right font-medium text-paper">{value}</dd>
+    </div>
+  )
 }
 
 export function InterviewReport() {
@@ -30,6 +71,7 @@ export function InterviewReport() {
   const id = Number(sessionId)
   const navigate = useNavigate()
   const [report, setReport] = useState<Report | null>(null)
+  const [session, setSession] = useState<InterviewSession | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [authRequired, setAuthRequired] = useState(false)
   const [retryPending, setRetryPending] = useState(false)
@@ -44,8 +86,15 @@ export function InterviewReport() {
         return
       }
       try {
-        const loaded = await getReport(id)
-        if (active) setReport(loaded)
+        // The report carries the scores; the session carries role and length.
+        const [loaded, details] = await Promise.all([
+          getReport(id),
+          getSession(id).catch(() => null),
+        ])
+        if (active) {
+          setReport(loaded)
+          setSession(details)
+        }
       } catch (caught) {
         if (!active) return
         if (caught instanceof ApiError && caught.status === 401) {
@@ -66,14 +115,14 @@ export function InterviewReport() {
     setRetryPending(true)
     setRetryError(null)
     try {
-      const session = await getSession(id)
+      const current = await getSession(id)
       const created = await createSession({
-        job_role: session.job_role as JobRole,
-        experience_level: session.experience_level as ExperienceLevel,
-        interview_type: session.interview_type as InterviewType,
-        difficulty: session.difficulty as Difficulty,
-        duration: session.duration as Duration,
-        mode: session.mode as Mode,
+        job_role: current.job_role as JobRole,
+        experience_level: current.experience_level as ExperienceLevel,
+        interview_type: current.interview_type as InterviewType,
+        difficulty: current.difficulty as Difficulty,
+        duration: current.duration as Duration,
+        mode: current.mode as Mode,
       })
       await startSession(created.session_id)
       navigate(`/interview/${created.session_id}`)
@@ -154,30 +203,120 @@ export function InterviewReport() {
   }
 
   const evaluated = report.overall.questions_evaluated
+  const completed = report.overall.completed
+  const overall = evaluated > 0 ? toPercent(report.overall.total_score) : null
+
+  const scoredAnswers = report.answer_level.filter((item) => item.scores !== null)
+  // The report aggregates four dimensions; the other two are means of the
+  // stored per-answer scores. No score is recomputed.
+  function meanOf(key: 'completeness' | 'practical_application'): number | null {
+    if (scoredAnswers.length === 0) return null
+    const total = scoredAnswers.reduce(
+      (sum, item) => sum + (item.scores?.[key] ?? 0),
+      0,
+    )
+    return total / scoredAnswers.length
+  }
+
+  const dimensions: { label: string; value: number | null }[] = [
+    {
+      label: 'Technical Knowledge',
+      value: evaluated > 0 ? report.technical.correctness : null,
+    },
+    {
+      label: 'Problem Solving',
+      value: evaluated > 0 ? report.technical.problem_solving : null,
+    },
+    {
+      label: 'Communication',
+      value: evaluated > 0 ? report.communication.communication : null,
+    },
+    {
+      label: 'Conceptual Understanding',
+      value: evaluated > 0 ? report.technical.conceptual_understanding : null,
+    },
+    { label: 'Completeness', value: meanOf('completeness') },
+    { label: 'Practical Application', value: meanOf('practical_application') },
+  ]
+
+  const missingCounts = new Map<string, number>()
+  for (const item of report.answer_level) {
+    if (!item.scores) continue
+    for (const concept of item.missing_concepts) {
+      missingCounts.set(concept, (missingCounts.get(concept) ?? 0) + 1)
+    }
+  }
+  const topMissing =
+    [...missingCounts.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    )[0]?.[0] ?? null
+
+  const topicRows = [
+    ...report.topic_analysis.strong.map((topic) => ({
+      tone: 'success' as const,
+      text: `Strong understanding of ${topicLabel(topic)}.`,
+    })),
+    ...report.topic_analysis.needs_revision.map((topic) => ({
+      tone: 'warning' as const,
+      text: `Needs more practice: ${topicLabel(topic)}.`,
+    })),
+  ]
+  const insights = [
+    ...topicRows.slice(0, topMissing ? 3 : 4),
+    ...(topMissing
+      ? [{ tone: 'warning' as const, text: `Missing concept: ${topMissing}.` }]
+      : []),
+  ]
+
+  const weakest = report.topic_analysis.details.reduce<
+    (typeof report.topic_analysis.details)[number] | null
+  >((worst, topic) => (!worst || topic.avg < worst.avg ? topic : worst), null)
+  const practiceLine = weakest
+    ? (report.recommended_practice.find((line) =>
+        line.startsWith(`Revise ${weakest.topic}`),
+      ) ?? report.recommended_practice[0])
+    : report.recommended_practice[0]
+  const nextStep =
+    evaluated > 0
+      ? weakest
+        ? `Your weakest topic is ${topicLabel(weakest.topic)}. ${
+            practiceLine ?? 'Try another interview focused on it.'
+          }`
+        : (practiceLine ??
+          'Keep practising to build a clearer picture of your strengths.')
+      : ''
 
   return (
-    <main className="mx-auto max-w-4xl px-6 pb-24 pt-12">
-      <OfflineBanner />
-      <div className="flex flex-wrap items-end justify-between gap-6">
+    <main className="pb-10">
+      <div className="print:hidden">
+        <OfflineBanner />
+      </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
-            Report
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
-            Interview report
+          <h1 className="text-3xl font-semibold tracking-tight text-paper sm:text-4xl">
+            {completed ? 'Interview Complete!' : 'Interview in progress'}
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-            {report.overall.summary}
+          <p
+            className={`mt-2 text-sm leading-relaxed ${
+              completed ? 'text-muted' : 'text-warning'
+            }`}
+          >
+            {completed
+              ? 'Here’s your performance summary.'
+              : 'View your report so far.'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={() => void handleRetry()} disabled={retryPending}>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <Button onClick={() => window.print()}>Download Report</Button>
+          <Button
+            variant="quiet"
+            onClick={() => void handleRetry()}
+            disabled={retryPending}
+          >
             {retryPending ? 'Starting…' : 'Retry with same settings'}
           </Button>
-          <Link
-            to="/setup"
-            className="inline-flex min-h-11 items-center rounded-md border border-line px-5 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-          >
+          <Link to="/setup" className={quietLink}>
             Back to setup
           </Link>
         </div>
@@ -188,133 +327,138 @@ export function InterviewReport() {
         </p>
       ) : null}
 
-      {report.overall.questions_answered > 0 && evaluated === 0 ? (
-        <p className="mt-6 rounded-md border border-line bg-panel px-4 py-3 text-sm leading-relaxed text-muted">
-          {OFFLINE_EXPLANATION}
-        </p>
-      ) : null}
-
-      <section aria-label="Overall performance" className="mt-12 border-t border-line pt-8">
-        <div className="flex flex-wrap items-baseline gap-x-10 gap-y-4">
-          <div>
-            <p className="text-sm text-muted">Total score</p>
-            {evaluated > 0 ? (
-              <p className="mt-1 text-5xl font-semibold tabular-nums tracking-tight text-paper">
-                {formatScore(report.overall.total_score)}
-                <span className="text-xl text-muted"> / 10</span>
-              </p>
-            ) : (
-              <p className="mt-2 text-lg text-muted">No answers evaluated yet.</p>
-            )}
+      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+        <Card className="p-6">
+          <div className="flex flex-col items-center">
+            <Donut value={overall} size={168} thickness={12} tone="teal" label="Overall Score" />
           </div>
-          <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
-            <div>
-              <dt className="text-muted">Answered</dt>
-              <dd className="mt-1 font-semibold tabular-nums text-paper">
-                {report.overall.questions_answered} / {report.overall.questions_planned}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Evaluated</dt>
-              <dd className="mt-1 font-semibold tabular-nums text-paper">
-                {report.overall.questions_evaluated}
-              </dd>
-            </div>
-            <div>
+          <h2 className="mt-8 text-lg font-semibold tracking-tight text-paper">
+            Interview Details
+          </h2>
+          <dl className="mt-4 space-y-3 text-sm">
+            <DetailRow label="Role" value={session ? roleLabel(session.job_role) : '—'} />
+            <DetailRow
+              label="Level"
+              value={session ? levelLabel(session.experience_level) : '—'}
+            />
+            <DetailRow
+              label="Type"
+              value={session ? typeLabel(session.interview_type) : '—'}
+            />
+            <DetailRow
+              label="Duration"
+              value={session ? `${session.duration} min` : '—'}
+            />
+            <div className="flex items-center justify-between gap-4 pt-1">
               <dt className="text-muted">Status</dt>
-              <dd className="mt-1 font-semibold text-paper">
-                {report.overall.completed ? 'Completed' : 'In progress'}
+              <dd>
+                <Chip tone={completed ? 'success' : 'warning'}>
+                  {completed ? 'Completed' : 'In progress'}
+                </Chip>
               </dd>
             </div>
           </dl>
-        </div>
-      </section>
+        </Card>
 
-      <section aria-label="Score breakdown" className="mt-10 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight text-paper">Score breakdown</h2>
-        {evaluated > 0 ? (
-          <div className="mt-4 grid gap-x-10 gap-y-1 sm:grid-cols-2">
-            <div className="grid gap-x-8 sm:grid-cols-2">
-              <p className="text-sm text-muted sm:col-span-2">Technical</p>
-              <div className="flex items-baseline justify-between border-b border-line py-2">
-                <span className="text-sm text-muted">Correctness</span>
-                <span className="text-sm font-semibold tabular-nums">
-                  {formatScore(report.technical.correctness)}
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between border-b border-line py-2">
-                <span className="text-sm text-muted">Understanding</span>
-                <span className="text-sm font-semibold tabular-nums">
-                  {formatScore(report.technical.conceptual_understanding)}
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between border-b border-line py-2">
-                <span className="text-sm text-muted">Problem solving</span>
-                <span className="text-sm font-semibold tabular-nums">
-                  {formatScore(report.technical.problem_solving)}
-                </span>
-              </div>
-            </div>
-            <div className="grid gap-x-8 sm:grid-cols-2">
-              <p className="text-sm text-muted sm:col-span-2">Communication</p>
-              <div className="flex items-baseline justify-between border-b border-line py-2">
-                <span className="text-sm text-muted">Clarity</span>
-                <span className="text-sm font-semibold tabular-nums">
-                  {formatScore(report.communication.communication)}
-                </span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-muted">No answers evaluated yet.</p>
-        )}
-      </section>
-
-      <section aria-label="Topic analysis" className="mt-10 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight text-paper">Topic analysis</h2>
-        {report.topic_analysis.details.length > 0 ? (
+        <Card className="p-6 lg:col-span-2">
+          <h2 className="text-lg font-semibold tracking-tight text-paper">
+            Performance Breakdown
+          </h2>
+          {evaluated === 0 ? (
+            <p className="mt-2 text-sm text-muted">No answers evaluated yet.</p>
+          ) : null}
           <div className="mt-5 space-y-4">
-            {report.topic_analysis.details.map((topic) => (
-              <div key={topic.topic}>
+            {dimensions.map(({ label, value }) => (
+              <div key={label}>
                 <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-sm text-paper">
-                    {topic.topic.replaceAll('_', ' ')}
-                    <span className="ml-2 text-xs text-muted">
-                      {topic.answers} {topic.answers === 1 ? 'answer' : 'answers'}
-                    </span>
-                  </span>
-                  <span className="text-sm font-semibold tabular-nums">
-                    {formatScore(topic.avg)}
+                  <span className="text-sm text-paper">{label}</span>
+                  <span className="text-sm font-semibold tabular-nums text-paper">
+                    {value === null ? '—' : `${toPercent(value)}%`}
                   </span>
                 </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-panel-strong">
-                  <div
-                    className="h-full rounded-full bg-amber"
-                    style={{ width: `${Math.min(100, Math.max(0, topic.avg * 10))}%` }}
-                  />
+                <div className="mt-2">
+                  <ProgressBar value={value ?? 0} max={10} label={`${label} score`} />
                 </div>
               </div>
             ))}
-            <p className="text-sm text-muted">
-              {report.topic_analysis.strong.length > 0
-                ? `Strong: ${report.topic_analysis.strong.join(', ')}. `
-                : ''}
-              {report.topic_analysis.needs_revision.length > 0
-                ? `Needs revision: ${report.topic_analysis.needs_revision.join(', ')}.`
-                : ''}
-            </p>
           </div>
-        ) : (
-          <p className="mt-3 text-sm text-muted">No topics analysed yet.</p>
-        )}
-      </section>
+        </Card>
+      </div>
 
-      <section aria-label="Answer by answer" className="mt-10 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight text-paper">Answer by answer</h2>
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        {evaluated === 0 ? (
+          <Card className="p-6 lg:col-span-3">
+            <h2 className="text-lg font-semibold tracking-tight text-paper">
+              Key Insights
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              No answers evaluated yet.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {report.overall.questions_answered > 0
+                ? OFFLINE_EXPLANATION
+                : 'Finish the interview and evaluate your answers to see strengths, gaps and next steps.'}
+            </p>
+          </Card>
+        ) : (
+          <>
+            <Card className="p-6 lg:col-span-2">
+              <h2 className="text-lg font-semibold tracking-tight text-paper">
+                Key Insights
+              </h2>
+              {insights.length > 0 ? (
+                <ul className="mt-4 space-y-3">
+                  {insights.map((insight) => (
+                    <li
+                      key={insight.text}
+                      className="flex items-start gap-3 text-sm leading-relaxed text-paper"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 shrink-0 ${
+                          insight.tone === 'success' ? 'text-success' : 'text-warning'
+                        }`}
+                      >
+                        {insight.tone === 'success' ? <CheckIcon /> : <WarningIcon />}
+                      </span>
+                      <span>{insight.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm leading-relaxed text-muted">
+                  No standout strengths or gaps in this session.
+                </p>
+              )}
+            </Card>
+
+            <Card className="p-6">
+              <h2 className="text-lg font-semibold tracking-tight text-paper">
+                Next Steps
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted">{nextStep}</p>
+              <Link
+                to="/setup"
+                className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink print:hidden"
+              >
+                Start Another Interview
+              </Link>
+            </Card>
+          </>
+        )}
+      </div>
+
+      <section aria-label="Answer by answer" className="mt-10">
+        <h2 className="text-lg font-semibold tracking-tight text-paper">
+          Answer by answer
+        </h2>
         {report.answer_level.length > 0 ? (
-          <ol className="mt-4 space-y-8">
+          <ol className="mt-4 space-y-4">
             {report.answer_level.map((item, index) => (
-              <li key={`${index}-${item.question_text}`} className="border-t border-line pt-5">
+              <li
+                key={`${index}-${item.question_text}`}
+                className="rounded-2xl border border-line bg-panel p-5"
+              >
                 <p className="text-sm font-medium text-paper">
                   {index + 1}. {item.question_text}
                 </p>
@@ -322,26 +466,19 @@ export function InterviewReport() {
                   {item.response_text ?? 'No answer recorded.'}
                 </p>
                 {item.scores ? (
-                  <div className="mt-4 grid gap-x-8 sm:grid-cols-3">
-                    {(
-                      [
-                        ['Correctness', item.scores.correctness],
-                        ['Understanding', item.scores.understanding],
-                        ['Completeness', item.scores.completeness],
-                        ['Reasoning', item.scores.reasoning],
-                        ['Practical', item.scores.practical_application],
-                        ['Communication', item.scores.communication],
-                      ] as const
-                    ).map(([label, score]) => (
+                  <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+                    {ANSWER_SCORES.map(([label, key]) => (
                       <div
                         key={label}
-                        className="flex items-baseline justify-between border-b border-line py-2"
+                        className="flex items-baseline justify-between border-b border-line py-1.5"
                       >
-                        <span className="text-xs text-muted">{label}</span>
-                        <span className="text-xs font-semibold tabular-nums">{score}</span>
+                        <dt className="text-xs text-muted">{label}</dt>
+                        <dd className="text-xs font-semibold tabular-nums text-paper">
+                          {toPercent(item.scores?.[key] ?? 0)}%
+                        </dd>
                       </div>
                     ))}
-                  </div>
+                  </dl>
                 ) : (
                   <p className="mt-3 text-sm text-muted">Not evaluated.</p>
                 )}
@@ -361,27 +498,7 @@ export function InterviewReport() {
         )}
       </section>
 
-      <section aria-label="Recommended practice" className="mt-10 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight text-paper">
-          Recommended practice
-        </h2>
-        {report.recommended_practice.length > 0 ? (
-          <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted">
-            {report.recommended_practice.map((line) => (
-              <li key={line} className="flex gap-3">
-                <span aria-hidden="true" className="text-amber">
-                  —
-                </span>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-muted">Nothing further to practise from this session.</p>
-        )}
-      </section>
-
-      <p className="mt-12 border-t border-line pt-6 text-sm leading-relaxed text-muted">
+      <p className="mt-10 border-t border-line pt-6 text-sm leading-relaxed text-muted">
         {report.disclaimer}
       </p>
     </main>

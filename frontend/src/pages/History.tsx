@@ -7,17 +7,9 @@ import { ProgressBar } from '../components/UI/ProgressBar'
 import { SkeletonStatus } from '../components/UI/Skeleton'
 import { ApiError, getMyPerformance, getPerformance, listSessions } from '../services/api'
 import { useAuthStore } from '../stores/authStore'
-import { formatDate, levelLabel, roleLabel, topicLabel } from '../lib/format'
+import { formatDate, levelLabel, roleLabel, topicLabel, typeLabel } from '../lib/format'
 import { toPercent } from '../lib/score'
 import type { InterviewSession, Performance, PerformanceSession } from '../types/api'
-
-const TYPE_LABELS: Record<string, string> = {
-  technical: 'Technical interview',
-  hr: 'HR interview',
-  behavioural: 'Behavioural interview',
-  coding: 'Coding interview',
-  mixed: 'Mixed interview',
-}
 
 const DIFFICULTY_LABELS: Record<string, string> = {
   easy: 'Easy',
@@ -33,10 +25,6 @@ const FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: 'completed', label: 'Completed' },
   { value: 'in_progress', label: 'In progress' },
 ]
-
-function typeLabel(value: string): string {
-  return TYPE_LABELS[value] ?? value
-}
 
 function difficultyLabel(value: string): string {
   return DIFFICULTY_LABELS[value] ?? value
