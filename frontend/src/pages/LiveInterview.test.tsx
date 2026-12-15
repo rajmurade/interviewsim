@@ -256,7 +256,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Your answer'), {
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
       target: { value: 'A list is mutable; a tuple is immutable.' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
@@ -323,7 +323,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Your answer'), {
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
       target: { value: 'A list is mutable; a tuple is immutable.' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
@@ -331,7 +331,7 @@ describe('LiveInterview', () => {
     expect(await screen.findByText(EVALUATION.feedback)).toBeInTheDocument()
     expect(screen.getByText('Feedback on question 1')).toBeInTheDocument()
     expect(screen.getByText('Correctness')).toBeInTheDocument()
-    expect(screen.getByText('8.0')).toBeInTheDocument()
+    expect(screen.getByText('80%')).toBeInTheDocument()
     expect(screen.getByText("Your answer didn't mention: hashing.")).toBeInTheDocument()
   })
 
@@ -355,7 +355,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Your answer'), {
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
       target: { value: 'A list is mutable; a tuple is immutable.' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
@@ -385,13 +385,13 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Your answer'), {
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
       target: { value: 'A list is mutable; a tuple is immutable.' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
 
     expect(await screen.findByText('Could not submit the answer.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Your answer')).toHaveValue(
+    expect(screen.getByLabelText(/Or type your answer/)).toHaveValue(
       'A list is mutable; a tuple is immutable.',
     )
     expect(screen.getByRole('button', { name: 'Submit answer' })).toBeEnabled()
@@ -400,7 +400,7 @@ describe('LiveInterview', () => {
 
     expect(await screen.findByText(EVALUATION.feedback)).toBeInTheDocument()
     expect(submitCalls).toBe(2)
-    expect(screen.getByLabelText('Your answer')).toHaveValue('')
+    expect(screen.getByLabelText(/Or type your answer/)).toHaveValue('')
   })
 
   it('serves the next question when the evaluation request rejects', async () => {
@@ -421,7 +421,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Your answer'), {
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
       target: { value: 'A list is mutable; a tuple is immutable.' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
@@ -516,7 +516,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Your answer'), {
+    fireEvent.change(screen.getByLabelText(/Or type your answer/), {
       target: { value: 'A list is mutable; a tuple is immutable.' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
@@ -525,7 +525,7 @@ describe('LiveInterview', () => {
     expect(
       screen.getByText('That question was already answered — here is the current question.'),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Your answer')).toHaveValue(
+    expect(screen.getByLabelText(/Or type your answer/)).toHaveValue(
       'A list is mutable; a tuple is immutable.',
     )
     const questionFetches = fetchMock.mock.calls.filter(
@@ -571,7 +571,7 @@ describe('LiveInterview', () => {
     act(() => {
       recognition.onresult?.(speechResults('A list is mutable.', null))
     })
-    const textarea = screen.getByLabelText('Your answer')
+    const textarea = screen.getByLabelText(/Or type your answer/)
     expect(textarea).toHaveValue('A list is mutable.')
 
     fireEvent.change(textarea, {
@@ -630,7 +630,7 @@ describe('LiveInterview', () => {
       ),
     ).toBeInTheDocument()
 
-    const textarea = screen.getByLabelText('Your answer')
+    const textarea = screen.getByLabelText(/Or type your answer/)
     fireEvent.change(textarea, { target: { value: 'Typed after denial.' } })
     expect(textarea).toHaveValue('Typed after denial.')
   })
@@ -647,7 +647,7 @@ describe('LiveInterview', () => {
     expect(
       screen.queryByRole('button', { name: 'Speak your answer' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Your answer')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Or type your answer/)).toBeInTheDocument()
   })
 
   it('aborts recognition when the screen unmounts while listening', async () => {
@@ -729,7 +729,7 @@ describe('LiveInterview', () => {
       screen.queryByRole('button', { name: 'Stop listening' }),
     ).not.toBeInTheDocument()
 
-    const textarea = screen.getByLabelText('Your answer')
+    const textarea = screen.getByLabelText(/Or type your answer/)
     fireEvent.change(textarea, { target: { value: 'Typed instead.' } })
     expect(textarea).toHaveValue('Typed instead.')
     expect(screen.getByRole('button', { name: 'Submit answer' })).toBeEnabled()

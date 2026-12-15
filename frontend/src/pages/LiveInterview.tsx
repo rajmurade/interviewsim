@@ -3,10 +3,12 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { avatarStateFor } from '../avatar/state'
 import type { AvatarState } from '../avatar/state'
 import { Avatar } from '../components/Avatar/Avatar'
+import { LogoMark } from '../components/LogoMark'
+import { LiveLayout } from '../components/LiveLayout'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { Button } from '../components/UI/Button'
-import { ProgressBar } from '../components/UI/ProgressBar'
-import { ScoreBadge } from '../components/UI/ScoreBadge'
+import { IconButton } from '../components/UI/IconButton'
+import { Waveform } from '../components/UI/Waveform'
 import {
   ApiError,
   evaluateResponse,
@@ -24,6 +26,7 @@ import {
 } from '../services/speechInput'
 import { useInterviewStore } from '../stores/interviewStore'
 import { readMuted, writeMuted } from '../lib/preferences'
+import { toPercent } from '../lib/score'
 import type { InterviewSession } from '../types/api'
 
 const AVATAR_LABELS: Record<AvatarState, string> = {
@@ -44,10 +47,57 @@ function MicIcon() {
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"
+      strokeLinejoin="round"
       className="h-4 w-4"
     >
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  )
+}
+
+function HearIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+    >
+      <rect x="11" y="2" width="6" height="12" rx="2" />
+      <path d="M7 9l3 2.5v5L7 15z" />
+      <circle cx="17" cy="12" r="1.5" />
+      <circle cx="19.5" cy="12" r="1.5" />
+    </svg>
+  )
+}
+
+function VolumeIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+    >
+      <rect x="11" y="2" width="6" height="12" rx="2" />
+      <path d="M7 9l3 2.5v5L7 15z" />
+      {!muted ? (
+        <>
+          <circle cx="17" cy="12" r="1.5" />
+          <circle cx="19.5" cy="12" r="1.5" />
+        </>
+      ) : (
+        <path d="M20 5l-12 14" />
+      )}
     </svg>
   )
 }
@@ -66,9 +116,10 @@ function parseUtc(value: string): number {
 }
 
 function formatTimer(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
   const seconds = totalSeconds % 60
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
 export function LiveInterview() {
@@ -108,12 +159,42 @@ export function LiveInterview() {
   const [listening, setListening] = useState(false)
   const [interimTranscript, setInterimTranscript] = useState('')
   const [speechInputError, setSpeechInputError] = useState<string | null>(null)
+  const [photoAvailable, setPhotoAvailable] = useState<boolean | null>(null)
+  const loggedFallback = useRef(false)
   const speechRun = useRef(0)
   const recognition = useRef<SpeechInputHandle | null>(null)
   const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const wasListening = useRef(false)
   const speechErrorShown = useRef(false)
   const answerRef = useRef<HTMLTextAreaElement | null>(null)
+
+  useEffect(() => {
+    let active = true
+    // Fall back to the 3D VRM avatar when the portrait isn't available.
+    fetch('/avatars/interviewer-photo.jpg', { method: 'HEAD', cache: 'no-store' })
+      .then((response) => {
+        const html = response.headers.get('content-type')?.includes('text/html') ?? false
+        if (active) {
+          setPhotoAvailable(response.ok && !html)
+          if (!(response.ok && !html) && !loggedFallback.current) {
+            loggedFallback.current = true
+            console.warn('[avatar] interviewer photo missing, falling back to VRM')
+          }
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setPhotoAvailable(false)
+          if (!loggedFallback.current) {
+            loggedFallback.current = true
+            console.warn('[avatar] interviewer photo missing, falling back to VRM')
+          }
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const runSpeech = useCallback(async (text: string) => {
     const run = ++speechRun.current
@@ -488,9 +569,7 @@ export function LiveInterview() {
         <h1 className="text-2xl font-semibold tracking-tight text-paper">
           This interview could not be loaded
         </h1>
-        <p role="alert" className="mt-3 text-sm text-muted">
-          {loadError}
-        </p>
+        <p role="alert" className="mt-3 text-sm text-muted">{loadError}</p>
         <div className="mt-8 flex gap-4">
           <Link
             to="/setup"
@@ -509,261 +588,303 @@ export function LiveInterview() {
     )
   }
 
-  return (
-    <main className="mx-auto max-w-6xl px-6 pb-20 pt-8">
-      <OfflineBanner />
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber">
-        Live interview
-      </p>
-      <h1 className="mt-3 text-2xl font-semibold tracking-tight text-paper sm:text-3xl">
-        {session ? TYPE_LABELS[session.interview_type] ?? session.interview_type : 'Interview'}
-      </h1>
+  const portrait =
+    photoAvailable === null ? null : photoAvailable ? (
+      <img
+        src="/avatars/interviewer-photo.jpg"
+        alt=""
+        className={`h-full w-full object-cover object-position-center ${
+          speaking ? 'ken-burns' : ''
+        }`}
+      />
+    ) : (
+      <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center">
+        <Avatar state={avatarState} />
+      </div>
+    )
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-5">
-        <section
-          aria-label="Interviewer"
-          className="flex flex-col overflow-hidden rounded-md border border-line bg-panel"
-        >
-          <div className="h-[15rem] border-b border-line bg-panel-strong sm:h-[18rem] lg:h-[22rem]">
-            <Avatar state={avatarState} />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-3 sm:flex-nowrap">
-            <div className="min-w-0">
-              <p className="text-base font-semibold leading-tight text-paper">Alex</p>
-              <p aria-live="polite" className="text-sm leading-tight text-muted">
-                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber align-middle" />
-                {AVATAR_LABELS[avatarState]}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <div className="flex items-baseline gap-2">
-                <span className="text-xs uppercase tracking-[0.16em] text-muted">Time</span>
-                <span className="font-mono text-sm tabular-nums text-paper">
-                  {formatTimer(elapsedSeconds)}
-                </span>
-                {timeUp ? <span className="text-xs text-warning">Time is up</span> : null}
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs uppercase tracking-[0.16em] text-muted">Progress</span>
-                <span className="text-xs tabular-nums text-paper">
-                  {answeredCount} / {planned ?? '—'}
-                </span>
-                <div className="w-24">
-                  <ProgressBar
-                    value={answeredCount}
-                    max={planned ?? 0}
-                    label="Interview progress"
-                  />
-                </div>
-              </div>
-            </div>
-            {isSpeechSupported() ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void runSpeech(questionText)}
-                  disabled={!currentQuestion || speaking || muted}
-                  className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  Hear the question
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={muted}
-                  onClick={toggleMuted}
-                  className="inline-flex min-h-11 items-center rounded-md border border-line px-3 text-xs font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  {muted ? 'Unmute interviewer' : 'Mute interviewer'}
-                </button>
-              </div>
-            ) : null}
-          </div>
-          {speechBlocked && !muted ? (
-            <p className="px-5 pb-2 text-xs text-muted">
-              Your browser blocked autoplay. Press “Hear the question”.
+  const evaluationCard =
+    lastEvaluation || evaluationUnavailable ? (
+      <div className="mb-6 rounded-xl border border-line bg-panel-strong/50 p-4">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
+          Feedback on question {answeredCount}
+        </h2>
+        {evaluationUnavailable ? (
+          <p className="mt-2 text-sm text-warning">
+            Evaluation unavailable — your answer is still saved.
+          </p>
+        ) : lastEvaluation ? (
+          <>
+            <p className="mt-2 text-sm leading-relaxed text-paper">
+              {lastEvaluation.feedback}
             </p>
-          ) : null}
-        </section>
-
-        <section className="flex min-h-[26rem] flex-col rounded-md border border-line bg-panel p-4 sm:p-5 lg:p-6">
-          {completed ? (
-            <div className="flex flex-1 flex-col justify-center">
-              <h2 className="text-2xl font-semibold tracking-tight text-paper">
-                Interview complete
-              </h2>
-              <p className="mt-3 text-base text-muted">
-                You answered {answeredCount} of {planned ?? '?'} questions.
-                The report turns those answers into topics to review.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-4">
-                <Link
-                  to={`/report/${id}`}
-                  className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  View report
-                </Link>
-                <Link
-                  to="/setup"
-                  className="inline-flex min-h-11 items-center rounded-md border border-line px-5 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
-                >
-                  Start another
-                </Link>
-              </div>
-            </div>
-          ) : currentQuestion ? (
-            <>
-              {lastEvaluation || evaluationUnavailable ? (
-                <div className="mb-6 border-b border-line pb-5">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-                    Feedback on question {answeredCount}
-                  </h2>
-                  {evaluationUnavailable ? (
-                    <p className="mt-2 text-sm text-muted">
-                      Evaluation unavailable — your answer is still saved.
-                    </p>
-                  ) : lastEvaluation ? (
-                    <>
-                      <p className="mt-2 text-sm leading-relaxed text-paper">
-                        {lastEvaluation.feedback}
-                      </p>
-                      <div className="mt-3 grid grid-cols-2 gap-x-6 sm:grid-cols-3">
-                        <ScoreBadge
-                          label="Correctness"
-                          score={lastEvaluation.correctness_score}
-                        />
-                        <ScoreBadge
-                          label="Understanding"
-                          score={lastEvaluation.understanding_score}
-                        />
-                        <ScoreBadge
-                          label="Completeness"
-                          score={lastEvaluation.completeness_score}
-                        />
-                        <ScoreBadge label="Reasoning" score={lastEvaluation.reasoning_score} />
-                        <ScoreBadge
-                          label="Practical"
-                          score={lastEvaluation.practical_application_score}
-                        />
-                        <ScoreBadge
-                          label="Communication"
-                          score={lastEvaluation.communication_score}
-                        />
-                      </div>
-                      {lastEvaluation.missing_concepts.length > 0 ? (
-                        <p className="mt-3 text-sm text-muted">
-                          Your answer didn't mention:{' '}
-                          {lastEvaluation.missing_concepts.join(', ')}.
-                        </p>
-                      ) : null}
-                    </>
-                  ) : null}
+            <div className="mt-3 grid grid-cols-2 gap-x-1 gap-y-3 sm:grid-cols-3">
+              {[
+                { label: 'Correctness', score: lastEvaluation.correctness_score },
+                { label: 'Understanding', score: lastEvaluation.understanding_score },
+                { label: 'Completeness', score: lastEvaluation.completeness_score },
+                { label: 'Reasoning', score: lastEvaluation.reasoning_score },
+                {
+                  label: 'Practical',
+                  score: lastEvaluation.practical_application_score,
+                },
+                { label: 'Communication', score: lastEvaluation.communication_score },
+              ].map((item) => (
+                <div key={item.label} className="flex flex-col items-baseline gap-1">
+                  <span className="text-xs text-muted">{item.label}</span>
+                  <span className="text-sm font-semibold tabular-nums text-paper">
+                    {item.score === null ? '—' : `${toPercent(item.score)}%`}
+                  </span>
                 </div>
-              ) : null}
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-                  Question {answeredCount + 1}
-                </span>
-                <span className="text-xs text-muted">
-                  {currentQuestion.topic.replaceAll('_', ' ')} · {currentQuestion.difficulty}
-                </span>
-              </div>
-              <p
-                aria-live="polite"
-                className="mt-4 text-xl font-medium leading-snug tracking-tight text-paper sm:text-2xl"
-              >
-                {currentQuestion.question_text}
+              ))}
+            </div>
+            {lastEvaluation.missing_concepts.length > 0 ? (
+              <p className="mt-3 text-sm text-muted">
+                Your answer didn't mention:{' '}
+                {lastEvaluation.missing_concepts.join(', ')}.
               </p>
-              {staleNotice ? (
-                <p className="mt-3 text-sm text-muted">
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    ) : null
+
+  return (
+    <LiveLayout>
+      <header
+        className="fixed inset-x-0 top-0 z-40 flex w-full items-center justify-between gap-4 border-b border-line bg-panel-strong/80 px-4 py-3 backdrop-blur-sm text-paper"
+      >
+        <div className="flex items-center gap-4">
+          <Link
+            to="/"
+            className="flex items-center gap-2 rounded-xl px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          >
+            <LogoMark size={22} />
+            <span className="hidden sm:inline">InterviewSim</span>
+          </Link>
+          <span className="text-sm font-medium text-paper">
+            {session
+              ? `${TYPE_LABELS[session.interview_type] ?? session.interview_type} · ${
+                  session.difficulty
+                }`
+              : '—'}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span
+            className={`font-mono tabular-nums text-xl ${
+              timeUp ? 'text-warning' : 'text-paper'
+            }`}
+          >
+            {formatTimer(elapsedSeconds)}
+          </span>
+          <span className="text-sm text-muted">
+            Question {answeredCount + 1} / {planned ?? '—'}
+          </span>
+        </div>
+      </header>
+      <main className="pt-20 px-4 pb-24 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl">
+          <OfflineBanner />
+          <div className="grid gap-4 md:grid-cols-[1.5fr_1fr]">
+            <section
+              aria-label="Interviewer"
+              className="flex flex-col self-start overflow-hidden rounded-2xl border border-line bg-panel"
+            >
+              <div className="relative w-full aspect-[16/10] overflow-hidden rounded-2xl border border-line/50">
+                {portrait}
+                {speaking && (
+                  <div
+                    className="absolute inset-0 rounded-2xl border-2 border-amber/40 pointer-events-none animate-pulse"
+                    aria-hidden="true"
+                  />
+                )}
+                {questionText && (
+                  <div className="absolute bottom-4 left-4 max-w-[24rem]">
+                    <div className="rounded-xl bg-ink/90 border border-line/60 p-3 text-paper backdrop-blur-md shadow-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Waveform active={speaking} />
+                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+                          {AVATAR_LABELS[avatarState]}
+                        </span>
+                      </div>
+                      <p className="text-sm leading-relaxed line-clamp-3">
+                        {questionText}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                <div className="absolute top-4 right-4 flex flex-col gap-2">
+                  {isSpeechSupported() && (
+                    <IconButton
+                      aria-label="Hear the question"
+                      disabled={!currentQuestion || speaking || muted}
+                      onClick={() => void runSpeech(questionText)}
+                    >
+                      <HearIcon />
+                    </IconButton>
+                  )}
+                  <IconButton
+                    aria-label={muted ? 'Unmute interviewer' : 'Mute interviewer'}
+                    onClick={toggleMuted}
+                  >
+                    <VolumeIcon muted={muted} />
+                  </IconButton>
+                </div>
+              </div>
+              {staleNotice && (
+                <p className="px-4 pt-2 text-sm text-muted">
                   That question was already answered — here is the current question.
                 </p>
+              )}
+              {speechBlocked && !muted ? (
+                <p className="px-4 pb-2 text-xs text-muted">
+                  Your browser blocked autoplay. Press “Hear the question”.
+                </p>
               ) : null}
+            </section>
 
-              <div className="mt-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label htmlFor="answer" className="text-sm font-medium text-paper">
-                    Your answer
-                  </label>
-                  {session?.mode === 'voice' && isSpeechInputSupported() ? (
-                    <button
-                      type="button"
-                      aria-pressed={listening}
-                      onClick={() => {
-                        if (listening) stopListening()
-                        else startListening()
-                      }}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-md bg-amber px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            <section
+              className="flex min-h-[26rem] flex-col rounded-2xl border border-line bg-panel p-5 lg:p-6"
+            >
+              {completed ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center">
+                  <h2 className="text-2xl font-semibold tracking-tight text-paper">
+                    Interview complete
+                  </h2>
+                  <p className="mt-3 text-base text-muted">
+                    You answered {answeredCount} of {planned ?? '?'} questions.
+                    The report turns those answers into topics to review.
+                  </p>
+                  <div className="mt-8 flex flex-wrap gap-4 justify-center">
+                    <Link
+                      to={`/report/${id}`}
+                      className="inline-flex min-h-11 items-center rounded-md bg-amber px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                     >
-                      <MicIcon />
-                      {listening ? 'Stop listening' : 'Speak your answer'}
-                    </button>
-                  ) : null}
+                      View report
+                    </Link>
+                    <Link
+                      to="/setup"
+                      className="inline-flex min-h-11 items-center rounded-md border border-line px-5 text-sm font-semibold text-paper transition-colors duration-150 hover:border-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                    >
+                      Start another
+                    </Link>
+                  </div>
                 </div>
-                {session?.mode === 'voice' && !isSpeechInputSupported() ? (
-                  <p className="mt-2 text-sm text-muted">
-                    Voice input isn't supported in this browser. Type your answer.
-                  </p>
-                ) : null}
-                {session?.mode === 'voice' ? (
-                  <p aria-live="polite" className="mt-2 min-h-5 text-sm text-muted">
-                    {interimTranscript || (listening ? 'Listening…' : '')}
-                  </p>
-                ) : null}
-                {speechInputError ? (
-                  <p role="alert" className="mt-2 text-sm text-amber">
-                    {speechInputError}
-                  </p>
-                ) : null}
-                <textarea
-                  id="answer"
-                  ref={answerRef}
-                  value={answer}
-                  maxLength={4000}
-                  rows={5}
-                  disabled={pending}
-                  onChange={(event) => setAnswer(event.target.value)}
-                  onFocus={() => setAnswerFocused(true)}
-                  onBlur={() => setAnswerFocused(false)}
-                  onKeyDown={(event) => {
-                    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                      event.preventDefault()
-                      void handleSubmit()
-                    }
-                  }}
-                  className="mt-2 w-full resize-y rounded-md border border-line bg-ink p-3 text-sm leading-relaxed text-paper transition-colors duration-150 focus-visible:border-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:opacity-60"
-                  placeholder="Type your answer. Ctrl+Enter submits."
-                />
-                <div className="mt-2 flex items-center justify-between gap-4">
-                  <span className="text-xs text-muted">
-                    {answer.length > 3600 ? `${answer.length} / 4000` : 'Ctrl+Enter submits'}
-                  </span>
-                  <Button
-                    onClick={() => void handleSubmit()}
-                    disabled={pending || answer.trim().length === 0}
-                  >
-                    {pending ? 'Submitting…' : 'Submit answer'}
-                  </Button>
+              ) : currentQuestion ? (
+                <>
+                  {evaluationCard}
+                  <div className="flex-1 flex flex-col">
+                    <div className="flex items-baseline justify-between gap-3 mb-4">
+                      <h2 className="text-base font-semibold tracking-tight text-paper">
+                        Your Response
+                      </h2>
+                      {session?.mode === 'voice' ? (
+                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+                          Voice
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {session?.mode === 'voice' && isSpeechInputSupported() ? (
+                      <div className="flex flex-col items-center gap-3">
+                        <button
+                          type="button"
+                          aria-label={listening ? 'Stop listening' : 'Speak your answer'}
+                          aria-pressed={listening}
+                          onClick={() => (listening ? stopListening() : startListening())}
+                          className="relative h-18 w-18 shrink-0 rounded-full border border-line bg-panel-strong text-paper transition-colors duration-150 hover:border-muted hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                        >
+                          <MicIcon />
+                          {listening && (
+                            <div
+                              className="absolute inset-0 rounded-full bg-amber/20 animate-pulse"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                        <p className="text-sm text-muted">
+                          {interimTranscript || (listening ? 'Listening…' : 'Tap to speak your answer')}
+                        </p>
+                        {listening && <Waveform active />}
+                        {speechInputError ? (
+                          <p role="alert" className="mt-1 text-sm text-amber">
+                            {speechInputError}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {session?.mode === 'voice' && !isSpeechInputSupported() ? (
+                      <p className="mt-2 text-sm text-muted">
+                        Voice input isn't supported in this browser. Type your answer.
+                      </p>
+                    ) : null}
+
+                    <div className="mt-4 flex-1 flex flex-col">
+                      <label htmlFor="answer" className="text-sm font-medium text-paper block mb-1">
+                        Or type your answer:
+                      </label>
+                      <textarea
+                        id="answer"
+                        ref={answerRef}
+                        value={answer}
+                        maxLength={4000}
+                        rows={6}
+                        disabled={pending}
+                        onChange={(event) => setAnswer(event.target.value)}
+                        onFocus={() => setAnswerFocused(true)}
+                        onBlur={() => setAnswerFocused(false)}
+                        onKeyDown={(event) => {
+                          if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                            event.preventDefault()
+                            void handleSubmit()
+                          }
+                        }}
+                        className="flex-1 resize-y rounded-md border border-line bg-ink p-3 text-sm leading-relaxed text-paper transition-colors duration-150 focus-visible:border-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:opacity-60"
+                        placeholder="Type your answer. Ctrl+Enter submits."
+                      />
+                      <div className="mt-2 flex items-center justify-between gap-4">
+                        <span className="text-xs text-muted">
+                          {answer.length > 3600 ? `${answer.length} / 4000` : 'Ctrl+Enter submits'}
+                        </span>
+                        <div className="flex gap-2">
+                          {session?.mode === 'voice' && listening ? (
+                            <Button
+                              onClick={() => stopListening()}
+                              className="border border-danger text-danger hover:bg-danger/10 hover:text-danger focus-visible:ring-danger"
+                            >
+                              Stop Recording
+                            </Button>
+                          ) : null}
+                          <Button
+                            onClick={() => void handleSubmit()}
+                            disabled={pending || answer.trim().length === 0}
+                          >
+                            {pending ? 'Submitting…' : 'Submit answer'}
+                          </Button>
+                        </div>
+                      </div>
+                      {session?.mode === 'voice' ? (
+                        <p className="mt-2 text-xs text-muted">
+                          Speech is processed by your browser's speech service. Audio is not
+                          stored by this app.
+                        </p>
+                      ) : null}
+                      {submitError ? (
+                        <p role="alert" className="mt-3 text-sm text-amber">{submitError}</p>
+                      ) : null}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-1 items-center justify-center">
+                  <p className="text-sm text-muted">Loading the next question…</p>
                 </div>
-                {session?.mode === 'voice' ? (
-                  <p className="mt-2 text-xs text-muted">
-                    Speech is processed by your browser's speech service. Audio is not
-                    stored by this app.
-                  </p>
-                ) : null}
-                {submitError ? (
-                  <p role="alert" className="mt-3 text-sm text-amber">
-                    {submitError}
-                  </p>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-1 items-center justify-center">
-              <p className="text-sm text-muted">Loading the next question…</p>
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
+              )}
+            </section>
+          </div>
+        </div>
+      </main>
+    </LiveLayout>
   )
 }

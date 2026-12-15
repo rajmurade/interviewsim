@@ -49,9 +49,9 @@ export default function App() {
           <Route path="/history" element={<History />} />
           <Route path="/performance" element={<Performance />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/interview/:sessionId" element={<LiveInterview />} />
           <Route path="/report/:sessionId" element={<InterviewReport />} />
         </Route>
+        <Route path="/interview/:sessionId" element={<LiveInterview />} />
         <Route element={<MarketingLayout />}>
           <Route path="*" element={<Home />} />
         </Route>
