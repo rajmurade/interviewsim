@@ -13,7 +13,7 @@ export function Waveform({ active = false, bars = 9 }: WaveformProps) {
       {HEIGHTS.slice(0, count).map((peak, index) => (
         <span
           key={index}
-          className="w-1 origin-center rounded-full bg-teal"
+          className="w-1 origin-center rounded-full bg-accent"
           style={{
             height: `${peak}%`,
             animation: active ? `waveform-bar 900ms ease-in-out ${index * 90}ms infinite` : undefined,

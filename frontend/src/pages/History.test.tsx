@@ -150,7 +150,7 @@ describe('History', () => {
     expect(bar.firstElementChild).toHaveStyle({ width: '80%' })
 
     expect(screen.getByText('Revise Sql: 2 answers averaging 40%.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'New Interview' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '+ Interview' })).toHaveAttribute(
       'href',
       '/setup',
     )

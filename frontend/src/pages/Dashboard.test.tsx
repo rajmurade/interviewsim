@@ -132,7 +132,7 @@ describe('Dashboard', () => {
     await vi.waitFor(() =>
       expect(within(statCard('Overall Score')).getByText('50%')).toBeInTheDocument(),
     )
-    expect(within(statCard('Improvement')).getByText('—')).toBeInTheDocument()
+    expect(within(statCard('Improvement Trend')).getByText('—')).toBeInTheDocument()
     expect(
       screen.getByText('Two evaluated interviews unlock your trend.'),
     ).toBeInTheDocument()

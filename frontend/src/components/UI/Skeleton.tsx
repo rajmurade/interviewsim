@@ -1,4 +1,4 @@
-const bar = 'rounded-md bg-panel-strong motion-safe:animate-pulse'
+const bar = 'rounded-md bg-[#F4F4F5] motion-safe:animate-pulse'
 
 export function Skeleton({ className = '' }: { className?: string }) {
   return <div aria-hidden="true" className={`${bar} ${className}`} />

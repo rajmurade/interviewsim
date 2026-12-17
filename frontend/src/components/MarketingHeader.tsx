@@ -3,21 +3,21 @@ import { LogoMark } from './LogoMark'
 import { useAuthStore } from '../stores/authStore'
 
 const linkClass =
-  'inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:px-3'
+  'inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-muted transition-colors duration-150 hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:px-3'
 
 const primaryClass =
-  'inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-amber px-4 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink'
+  'inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-paper px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#27272A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas'
 
 export function MarketingHeader() {
   const user = useAuthStore((state) => state.user)
 
   return (
-    <header className="border-b border-line">
+    <header className="border-b border-line bg-surface">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:px-6">
         <Link
           to="/"
           aria-label="InterviewSim home"
-          className="flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold tracking-tight text-paper transition-colors duration-150 hover:text-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 text-sm font-semibold tracking-tight text-paper transition-colors duration-150 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas sm:justify-start"
         >
           <LogoMark size={28} />
           <span className="hidden sm:inline">InterviewSim</span>

@@ -247,6 +247,25 @@ afterEach(() => {
 })
 
 describe('LiveInterview', () => {
+  it('holds the clock at the time budget once a session has overrun', async () => {
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString()
+    vi.stubGlobal(
+      'fetch',
+      liveFetch((url, method) => {
+        if (url === `${API}/api/interviews/7` && method === 'GET') {
+          return jsonResponse({ ...SESSION, started_at: hourAgo })
+        }
+        if (url === `${API}/api/interviews/7/report`) return jsonResponse(REPORT)
+        if (url === `${API}/api/interviews/7/current-question`) return jsonResponse(QUESTION_1)
+        return null
+      }),
+    )
+
+    renderLive()
+
+    expect(await screen.findByText(/10:00 \/ 10:00/)).toBeInTheDocument()
+  })
+
   it('continues to the next question when evaluation returns 503', async () => {
     let questionCalls = 0
     const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
@@ -350,6 +369,10 @@ describe('LiveInterview', () => {
 
     expect(await screen.findByText(EVALUATION.feedback)).toBeInTheDocument()
     expect(screen.getByText('Feedback on question 1')).toBeInTheDocument()
+    expect(screen.getByText('70% Review')).toBeInTheDocument()
+    expect(
+      screen.getAllByText('Technical interview · Beginner (L3) · easy').length,
+    ).toBeGreaterThan(0)
     expect(screen.getByText('Correctness')).toBeInTheDocument()
     expect(screen.getByText('80%')).toBeInTheDocument()
     expect(screen.getByText("Your answer didn't mention: hashing.")).toBeInTheDocument()
@@ -575,7 +598,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
 
     const recognition = recognitions[0]
     expect(recognition.start).toHaveBeenCalledTimes(1)
@@ -597,7 +620,7 @@ describe('LiveInterview', () => {
     fireEvent.change(textarea, {
       target: { value: 'A list is mutable; a tuple is immutable.' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Stop listening' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop Recording' }))
 
     expect(recognition.stop).toHaveBeenCalledTimes(1)
     expect(textarea).toHaveFocus()
@@ -621,14 +644,14 @@ describe('LiveInterview', () => {
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
 
     act(() => {
       vi.advanceTimersByTime(3001)
     })
 
     expect(recognitions[0].stop).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Speak your answer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Record Answer' })).toBeInTheDocument()
     vi.useRealTimers()
   })
 
@@ -639,7 +662,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
     act(() => {
       recognitions[0].onerror?.({ error: 'not-allowed' })
     })
@@ -665,7 +688,7 @@ describe('LiveInterview', () => {
       screen.getByText("Voice input isn't supported in this browser. Type your answer."),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Speak your answer' }),
+      screen.queryByRole('button', { name: 'Record Answer' }),
     ).not.toBeInTheDocument()
     expect(screen.getByLabelText(/Or type your answer/)).toBeInTheDocument()
   })
@@ -677,7 +700,7 @@ describe('LiveInterview', () => {
     const view = renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
     view.unmount()
 
     expect(recognitions[0].abort).toHaveBeenCalledTimes(1)
@@ -692,7 +715,7 @@ describe('LiveInterview', () => {
 
     await waitFor(() => expect(speech.spoken).toHaveLength(1))
     const before = speech.cancel.mock.calls.length
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
 
     expect(speech.cancel.mock.calls.length).toBeGreaterThan(before)
     expect(screen.getByText('Speech is processed by your browser\'s speech service. Audio is not stored by this app.')).toBeInTheDocument()
@@ -713,7 +736,7 @@ describe('LiveInterview', () => {
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Speak your answer' }),
+      screen.queryByRole('button', { name: 'Record Answer' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/Speech is processed by your browser/)).not.toBeInTheDocument()
   })
@@ -853,7 +876,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
     act(() => {
       recognitions[0].onresult?.(speechResults('A list is mutable.', null))
     })
@@ -925,7 +948,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
     act(() => {
       recognitions[0].onresult?.(speechResults('A list is mutable.', null))
     })
@@ -953,7 +976,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
     act(() => {
       recognitions[0].onresult?.(speechResults('A list is mutable.', null))
     })
@@ -998,7 +1021,7 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
     act(() => {
       recognitions[0].onresult?.(speechResults('A list is mutable.', null))
     })
@@ -1032,13 +1055,13 @@ describe('LiveInterview', () => {
     renderLive()
 
     expect(await screen.findByText(QUESTION_1.question_text)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Speak your answer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Record Answer' }))
 
     expect(
       await screen.findByText('Speech recognition could not start. Type your answer.'),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Stop listening' }),
+      screen.queryByRole('button', { name: 'Stop Recording' }),
     ).not.toBeInTheDocument()
 
     const textarea = screen.getByLabelText(/Or type your answer/)

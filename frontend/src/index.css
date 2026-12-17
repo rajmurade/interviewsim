@@ -1,27 +1,36 @@
 @import "tailwindcss";
 
+/*
+ * Legacy aliases still used by existing pages; they resolve to the light system:
+ *
+ *   line    border        #E4E4E7
+ *   paper   primary text  #09090B
+ */
 @theme {
-  --color-ink: #060e1c;
-  --color-panel: #0f1f3a;
-  --color-panel-strong: #0b1830;
-  --color-line: rgba(120, 160, 220, 0.18);
-  --color-paper: #e9f0fb;
-  --color-muted: #8ba3c7;
-  --color-amber: #3b82f6;
-  --color-amber-hover: #2563eb;
-  --color-glow: rgba(59, 130, 246, 0.35);
-  --color-teal: #2dd4bf;
-  --color-success: #34d399;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
+  --color-line: #e4e4e7;
+  --color-paper: #09090b;
+  --color-muted: #71717a;
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-danger: #dc2626;
+
+  --color-accent: #4f46e5;
+  --color-accent-hover: #4338ca;
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-subtle: #fafafa;
+  --color-border: #e4e4e7;
+  --color-body: #3f3f46;
+  --color-ink-text: #09090b;
+
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
   --text-sm: 0.9375rem;
 }
 
 html {
-  color-scheme: dark;
-  background-color: var(--color-ink);
+  color-scheme: light;
+  background-color: var(--color-canvas);
 }
 
 body {
@@ -30,15 +39,8 @@ body {
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.55;
-  background-color: var(--color-ink);
-  background-image: radial-gradient(
-    ellipse 120% 60% at 50% -10%,
-    rgba(59, 130, 246, 0.17),
-    transparent 65%
-  );
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  color: var(--color-paper);
+  background-color: var(--color-canvas);
+  color: var(--color-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -53,18 +55,6 @@ body {
   }
 }
 
-@keyframes ken-burns {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.03);
-  }
-}
-.ken-burns {
-  animation: ken-burns 12s ease-in-out infinite alternate;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -77,15 +67,17 @@ body {
 
 @media print {
   :root {
-    --color-ink: #ffffff;
-    --color-panel: #ffffff;
-    --color-panel-strong: #e2e8f0;
-    --color-line: rgba(11, 24, 48, 0.18);
-    --color-paper: #0b1830;
-    --color-muted: #3b4a63;
-    --color-amber: #1d4ed8;
-    --color-amber-hover: #1d4ed8;
-    --color-teal: #0f766e;
+    --color-canvas: #ffffff;
+    --color-surface: #ffffff;
+    --color-subtle: #f4f4f5;
+    --color-line: #e4e4e7;
+    --color-border: #e4e4e7;
+    --color-paper: #09090b;
+    --color-ink-text: #09090b;
+    --color-body: #3f3f46;
+    --color-muted: #71717a;
+    --color-accent: #4f46e5;
+    --color-accent-hover: #4338ca;
     --color-success: #047857;
     --color-warning: #b45309;
     --color-danger: #b91c1c;
@@ -95,7 +87,7 @@ body {
   body {
     background: #fff !important;
     background-image: none !important;
-    color: #0b1830;
+    color: #09090b;
   }
 
   /* Ink saving: no glows, shadows or fixed chrome on paper. */
@@ -107,6 +99,7 @@ body {
     backdrop-filter: none !important;
   }
 
+  .rounded-xl,
   .rounded-2xl {
     break-inside: avoid;
   }

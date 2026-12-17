@@ -57,6 +57,42 @@ describe('InterviewReport', () => {
     expect(screen.getByText(ZERO_REPORT.disclaimer)).toBeInTheDocument()
   })
 
+  it('colours the overall ring to match the score status', async () => {
+    const review: Report = {
+      ...ZERO_REPORT,
+      overall: {
+        ...ZERO_REPORT.overall,
+        total_score: 7.7,
+        questions_answered: 4,
+        questions_evaluated: 4,
+        summary: 'You answered 4 of 5 planned questions so far.',
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === `${API}/health`) {
+          return jsonResponse({ status: 'ok', llm_configured: true })
+        }
+        if (input === `${API}/api/interviews/7/report`) {
+          return jsonResponse(review)
+        }
+        throw new Error(`unexpected request ${input}`)
+      }),
+    )
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/report/7']}>
+        <Routes>
+          <Route path="/report/:sessionId" element={<InterviewReport />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('77% Review')).toBeInTheDocument()
+    expect(container.querySelector('circle[stroke="#F59E0B"]')).not.toBeNull()
+  })
+
   it('explains that saved answers wait for evaluation when none were scored', async () => {
     const unevaluated: Report = {
       ...ZERO_REPORT,

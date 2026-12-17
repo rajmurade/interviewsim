@@ -4,13 +4,15 @@ interface DonutProps {
   /** Ring thickness in px. */
   thickness?: number
   label?: string
-  tone?: 'teal' | 'blue'
+  tone?: 'teal' | 'blue' | 'warning' | 'danger'
   size?: number
 }
 
 const TONES = {
-  teal: '#2dd4bf',
-  blue: '#3b82f6',
+  teal: '#10B981',
+  blue: '#4F46E5',
+  warning: '#F59E0B',
+  danger: '#DC2626',
 } as const
 
 export function Donut({
@@ -46,7 +48,7 @@ export function Donut({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(120,160,220,0.18)"
+          stroke="#E4E4E7"
           strokeWidth={thickness}
         />
         {bounded > 0 ? (

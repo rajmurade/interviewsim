@@ -27,6 +27,17 @@ const TYPE_LABELS: Record<string, string> = {
   mixed: 'Mixed interview',
 }
 
+const LEVEL_TAGS: Record<string, string> = {
+  beginner: 'L3',
+  intermediate: 'L5',
+  advanced: 'L7',
+}
+
+const MODE_LABELS: Record<string, string> = {
+  text: 'Text',
+  voice: 'Voice',
+}
+
 function titleCase(value: string): string {
   const spaced = value.replaceAll('_', ' ')
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
@@ -47,9 +58,19 @@ export function levelLabel(value: string): string {
   return LEVEL_LABELS[value] ?? titleCase(value)
 }
 
+/** Display-only seniority tag for a stored experience level. */
+export function levelTag(level: string): string {
+  return LEVEL_TAGS[level] ?? level
+}
+
 /** Turn a stored interview type id into label text. */
 export function typeLabel(value: string): string {
   return TYPE_LABELS[value] ?? titleCase(value)
+}
+
+/** Turn a stored interview mode id into label text. */
+export function modeLabel(value: string): string {
+  return MODE_LABELS[value] ?? titleCase(value)
 }
 
 function parseUtc(value: string): Date {
@@ -75,4 +96,12 @@ export function formatShortDate(value: string | null): string {
   const date = parseUtc(value)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+/** "mm:ss" clock for elapsed and total interview time. */
+export function formatClock(totalSeconds: number): string {
+  const safe = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0
+  const minutes = Math.floor(safe / 60)
+  const seconds = safe % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }

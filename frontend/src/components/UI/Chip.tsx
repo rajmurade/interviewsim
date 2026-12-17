@@ -3,12 +3,12 @@ import type { ReactNode } from 'react'
 export type ChipTone = 'neutral' | 'blue' | 'teal' | 'success' | 'warning' | 'danger'
 
 const tones: Record<ChipTone, string> = {
-  neutral: 'border-line bg-white/[0.03] text-muted',
-  blue: 'border-amber/40 bg-amber/10 text-paper',
-  teal: 'border-teal/40 bg-teal/10 text-teal',
-  success: 'border-success/40 bg-success/10 text-success',
-  warning: 'border-warning/40 bg-warning/10 text-warning',
-  danger: 'border-danger/40 bg-danger/10 text-danger',
+  neutral: 'border-line bg-subtle text-body',
+  blue: 'border-accent/20 bg-accent/10 text-accent',
+  teal: 'border-success/20 bg-success/10 text-[#047857]',
+  success: 'border-success/20 bg-success/10 text-[#047857]',
+  warning: 'border-warning/30 bg-warning/10 text-[#b45309]',
+  danger: 'border-danger/20 bg-danger/10 text-danger',
 }
 
 interface ChipProps {

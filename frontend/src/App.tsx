@@ -13,13 +13,13 @@ import { Settings } from './pages/Settings'
 
 function MarketingLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-ink text-paper">
+    <div className="flex min-h-screen flex-col bg-canvas text-paper">
       <MarketingHeader />
       <div className="flex-1">
         <Outlet />
       </div>
-      <footer className="border-t border-line">
-        <div className="mx-auto w-full max-w-6xl px-6 py-6 text-xs text-muted">
+      <footer className="border-t border-line bg-subtle">
+        <div className="mx-auto w-full max-w-6xl px-6 py-5 text-center text-xs text-muted">
           Text-mode practice interviews. Practice feedback, not a hiring decision.
         </div>
       </footer>

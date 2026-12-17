@@ -13,6 +13,11 @@ interface LineChartProps {
 }
 
 const GRID = [0, 25, 50, 75, 100]
+const LINE = '#4F46E5'
+const GRID_LINE = '#E4E4E7'
+const LABEL = '#71717A'
+const SURFACE = '#FFFFFF'
+const INK = '#09090B'
 
 const PAD_TOP = 26
 const PAD_BOTTOM = 26
@@ -63,6 +68,12 @@ export function LineChart({
     : 0
   const badgeY = last ? Math.max(PAD_TOP, last.y - 30) : 0
 
+  // Thin crowded x-axis labels instead of letting them overlap.
+  const labelStep = Math.max(1, Math.ceil((coords.length * 46) / Math.max(width, 1)))
+  const showLabel = (index: number) =>
+    index === coords.length - 1 ||
+    (index % labelStep === 0 && coords.length - 1 - index >= labelStep)
+
   return (
     <div ref={container} className="w-full">
       <svg
@@ -73,12 +84,6 @@ export function LineChart({
         aria-label={label}
         className="block max-w-full"
       >
-        <defs>
-          <linearGradient id="line-chart-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {GRID.map((value) => (
           <line
             key={value}
@@ -86,16 +91,16 @@ export function LineChart({
             x2={width - PAD_X}
             y1={y(value)}
             y2={y(value)}
-            stroke="rgba(120,160,220,0.18)"
+            stroke={GRID_LINE}
             strokeWidth="1"
           />
         ))}
-        {area ? <path d={area} fill="url(#line-chart-fill)" /> : null}
+        {area ? <path d={area} fill={LINE} fillOpacity="0.06" /> : null}
         {coords.length > 1 ? (
           <path
             d={line}
             fill="none"
-            stroke="#3b82f6"
+            stroke={LINE}
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -107,41 +112,52 @@ export function LineChart({
             cx={point.x}
             cy={point.y}
             r="4"
-            fill="#0f1f3a"
-            stroke="#3b82f6"
+            fill={SURFACE}
+            stroke={LINE}
             strokeWidth="2.5"
           />
         ))}
         {labels
-          ? coords.map((point, index) => (
-              <text
-                key={index}
-                x={point.x}
-                y={height - 8}
-                textAnchor={
-                  index === 0 && coords.length > 1
-                    ? 'start'
-                    : index === coords.length - 1 && coords.length > 1
-                      ? 'end'
-                      : 'middle'
-                }
-                fontSize="11"
-                fill="#8ba3c7"
-              >
-                {labels[index] ?? ''}
-              </text>
-            ))
+          ? coords.map((point, index) =>
+              showLabel(index) ? (
+                <text
+                  key={index}
+                  x={point.x}
+                  y={height - 8}
+                  textAnchor={
+                    index === 0 && coords.length > 1
+                      ? 'start'
+                      : index === coords.length - 1 && coords.length > 1
+                        ? 'end'
+                        : 'middle'
+                  }
+                  fontSize="11"
+                  fill={LABEL}
+                >
+                  {labels[index] ?? ''}
+                </text>
+              ) : null,
+            )
           : null}
         {showLastTooltip && last ? (
           <g>
-            <rect x={badgeX} y={badgeY} width="34" height="18" rx="5" fill="#3b82f6" />
+            <rect
+              x={badgeX}
+              y={badgeY}
+              width="34"
+              height="18"
+              rx="5"
+              fill={SURFACE}
+              stroke={GRID_LINE}
+              strokeWidth="1"
+            />
             <text
               x={badgeX + 17}
               y={badgeY + 12.5}
               textAnchor="middle"
               fontSize="10"
               fontWeight="600"
-              fill="#060e1c"
+              fill={INK}
             >
               {Math.round(last.value)}
             </text>

@@ -78,15 +78,25 @@ describe('Home', () => {
       'href',
       '/setup',
     )
-    expect(screen.getByText('3D Virtual Interviewer')).toBeInTheDocument()
-    expect(screen.getByText('Adaptive Questions')).toBeInTheDocument()
-    expect(screen.getByText('Detailed Analytics')).toBeInTheDocument()
-    expect(screen.getByText('Voice Interaction')).toBeInTheDocument()
+    expect(screen.getByText('Real-time Voice & Text')).toBeInTheDocument()
+    expect(screen.getByText('FAANG L3-L7 Rubrics')).toBeInTheDocument()
+    expect(screen.getByText('Instant AI Feedback')).toBeInTheDocument()
+    expect(screen.getByText('Deep Performance Analytics')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Free Tier' })).toBeInTheDocument()
     for (const id of ['features', 'how-it-works', 'pricing']) {
       expect(document.getElementById(id)).not.toBeNull()
     }
     expect(screen.queryByText('Recent interviews')).not.toBeInTheDocument()
     expect(screen.queryByText('Continue interview')).not.toBeInTheDocument()
+  })
+
+  it('navigates to setup from the primary call to action', async () => {
+    homeFetch([])
+
+    renderHome()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Start Your Interview' }))
+    expect(await screen.findByText('setup route')).toBeInTheDocument()
   })
 
   it('shows a quiet resume link when a session is in progress', async () => {

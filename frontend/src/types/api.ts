@@ -160,6 +160,11 @@ export interface ReportAnswerLevel {
   response_text: string | null
   feedback: string | null
   missing_concepts: string[]
+  // Optional: not emitted by the report endpoint today, rendered when present.
+  correct_concepts?: string[]
+  incorrect_concepts?: string[]
+  incorrect_claims?: string[]
+  interviewer_reply?: string | null
   next_action: string | null
   scores: ReportAnswerScores | null
 }

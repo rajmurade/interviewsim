@@ -19,7 +19,7 @@ function logAvatarFailure() {
 function Placeholder({ note }: { note: string }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <div className="flex h-20 w-20 items-center justify-center rounded-full border border-line text-3xl font-semibold text-amber">
+      <div className="flex h-20 w-20 items-center justify-center rounded-full border border-line bg-subtle text-3xl font-semibold text-paper">
         A
       </div>
       <p className="max-w-[17rem] text-xs leading-relaxed text-muted">{note}</p>

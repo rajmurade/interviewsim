@@ -26,4 +26,4 @@ export function Field({ label, htmlFor, error, hint, children }: FieldProps) {
 }
 
 export const selectClassName =
-  'min-h-11 w-full rounded-md border border-line bg-panel px-3 text-sm text-paper transition-colors duration-150 focus-visible:border-amber focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2 focus-visible:ring-offset-ink'
+  'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-paper transition-colors duration-150 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas'

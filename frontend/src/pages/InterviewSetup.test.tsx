@@ -49,7 +49,7 @@ describe('InterviewSetup', () => {
 
     fireEvent.change(screen.getByLabelText('Job role'), { target: { value: 'python' } })
     expect(
-      screen.getByText('Python Developer · Beginner · Technical interview · Easy · 10 min'),
+      screen.getByText('Python Developer · Beginner (L3) · Technical interview · Easy · 10 min'),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start interview' }))
 
