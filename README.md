@@ -1,8 +1,8 @@
 # InterviewSim
 
-InterviewSim is a text-first practice-interview app: pick a role, level and difficulty, answer adaptive questions, and get a rubric-based report per topic. FastAPI and SQLAlchemy serve a React + TypeScript frontend. **Practice feedback, not a hiring decision.**
+InterviewSim is a practice-interview app for software engineers: pick a role, level and difficulty, then answer adaptive technical questions by typing or by voice. Every answer is scored against a six-dimension rubric, and the interviewer replies to what you said and asks the next question from the conversation. FastAPI and SQLAlchemy serve a React + TypeScript frontend. **Practice feedback, not a hiring decision.**
 
-The full milestone brief is in [InterviewSim_Project_Blueprint.md](InterviewSim_Project_Blueprint.md).
+The full milestone brief is in [InterviewSim_Project_Blueprint.md](InterviewSim_Project_Blueprint.md). Design tokens and component rules are in [docs/design-system.md](docs/design-system.md); current screenshots are in [docs/evidence/r6](docs/evidence/r6).
 
 ## Prerequisites
 
@@ -86,20 +86,33 @@ backend/
   tests/          pytest suite
   scripts/        check_consistency.py
 frontend/
-  src/pages/      Home, Setup, LiveInterview, InterviewReport, History, Login
+  src/pages/      Home, Login, Dashboard, InterviewSetup, LiveInterview,
+                  InterviewReport, History, Performance, Settings
   src/services/   API client, speech synthesis and speech input
   src/stores/     auth and interview state
-  src/components/ UI primitives, avatar, offline banner
+  src/lib/        score/level/format helpers, radar geometry
+  src/components/ UI primitives (Button, Card, Chip, ScoreChip, Donut,
+                  ProgressBar, LineChart, RadarChart), app shell and
+                  marketing chrome, offline banner, legacy VRM avatar
 ```
+
+Theme: light, near-white canvas with 1px borders, near-black primary buttons and an
+indigo accent; no shadows or gradients. Tokens live in `frontend/src/index.css`.
 
 Client loop contract:
 
 1. `POST /api/interviews/{id}/responses` stores the answer and returns `{"response_id": N}`.
-2. `POST /api/responses/{response_id}/evaluate` stores the evaluation.
+2. `POST /api/responses/{response_id}/evaluate` stores the rubric scores and returns
+   `interviewer_reply`, a model `follow_up_question` and its validated `topic`.
 3. `GET /api/interviews/{id}/current-question` returns the next question and applies follow-up/adaptive rules.
 
-Evaluate before asking for the next question. If the client advances first, that answer has
-no evaluation, so no follow-up is offered and the bank moves on.
+Evaluate before asking for the next question: the API creates the session-scoped next
+question from the evaluation's `follow_up_question` (validated `topic`, de-duplicated;
+falling back to the fixed question bank when the model omits one). `interviewer_reply`
+is returned by the evaluate call only and is never persisted. The live screen shows and
+speaks the reply before the next question and, in voice mode, reopens the mic after
+speech finishes. If the client advances without evaluating, that answer has no
+evaluation and the bank moves on.
 
 ## API endpoints
 
@@ -159,7 +172,7 @@ then register, sign in, create one session and open its report.
 - [ ] Unsupported browser: speech input falls back to typing.
 - [ ] Voice transcript edit + submit reaches the next question.
 - [ ] No LLM key: offline banner shows, answers still save, evaluation-unavailable note appears.
-- [ ] Missing avatar file: placeholder card, interview continues.
+- [ ] Missing portrait photo: logo fallback in the hero and live panel, interview continues.
 - [ ] Stale submit after another tab advanced: current question reloads, typed text kept.
 - [ ] Report load failure: error copy + Retry recovers.
 - [ ] 375px header: History, Start and Sign in/Log out still fit.
@@ -174,16 +187,20 @@ then register, sign in, create one session and open its report.
 - Auth tokens live in `localStorage`.
 - Anonymous mode must be off in production; `ALLOW_ANONYMOUS=False` also requires a non-default `AUTH_SECRET`.
 - Evaluation needs `LLM_MODEL` and `LLM_API_KEY`; otherwise answers save but scores stay empty.
+- Model output can occasionally fail validation; that surfaces as a 502 on evaluate, the answer stays saved, and the client falls back to the question bank.
+- Report responses include missing concepts per answer; optional correct/incorrect concept fields are not emitted by the report endpoint yet.
+- The macOS/Windows system voice is whatever the browser's speech synthesis picks; there is no custom TTS voice.
 
-## Avatar licence and credits
+## Interviewer portrait and licence
 
-The live interview loads one VRM model from `frontend/public/avatars/interviewer.vrm`.
-The file in this repo is *VRM1_Constraint_Twist_Sample* © 2022 pixiv Inc., used under
-the [VRM Public License 1.0](https://vrm.dev/licenses/1.0/) (redistribution and
-modification allowed, credit not required; we credit it here). VRM files are
-typically 5–30 MB; this one is ~10 MB, and it is served as a static file, not
-bundled into the JS.
+The landing hero and live interview use a generated photoreal portrait served from
+`frontend/public/avatars/interviewer-photo.jpg`. It is a synthetic image, not a stock
+photo of a real person. If the file is missing, the UI falls back to the LogoMark and the
+interview continues.
 
-If the file is missing, the interviewer panel shows a placeholder card and the
-interview continues normally. Replace it with any VRM 0.x or 1.0 avatar you hold
-a licence for; the renderer adapts to the model's own head bone.
+The earlier 3D avatar renderer in `frontend/src/components/Avatar/` is still in the repo
+but no page mounts it today. Its sample model `frontend/public/avatars/interviewer.vrm`
+is *VRM1_Constraint_Twist_Sample* © 2022 pixiv Inc., used under the
+[VRM Public License 1.0](https://vrm.dev/licenses/1.0/) (redistribution and
+modification allowed, credit not required; we credit it here). The file is ~10 MB and is
+served as a static asset, not bundled into the JS.
