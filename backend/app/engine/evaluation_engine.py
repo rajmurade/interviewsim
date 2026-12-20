@@ -46,6 +46,9 @@ Rules:
   "Certainly".
 - follow_up_question: the interviewer's next question for every turn whose next_action
   is not "end". Make it answer-driven, concise, and a step forward in the interview.
+  Match the interview type: technical/coding ask technical or coding questions, hr asks
+  motivation, teamwork and career questions, behavioural asks about past experience, and
+  mixed alternates between technical and hr/behavioural questions.
   Never repeat a question already asked in the transcript. Return null only when
   next_action is "end".
 - If the session has no questions left, set next_action to "end" and follow_up_question
@@ -93,6 +96,7 @@ def _user_prompt(
     return (
         f"Job role: {session.job_role}\n"
         f"Experience level: {session.experience_level}\n"
+        f"Interview type: {session.interview_type}\n"
         f"Allowed topics: {topics}\n"
         f"{left}"
         f"Question: {question.question_text}\n"

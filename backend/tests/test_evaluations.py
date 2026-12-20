@@ -623,6 +623,18 @@ def test_previous_turns_reach_the_prompt(client):
     assert user.count("<candidate_answer>") == 1
 
 
+def test_interview_type_reaches_the_prompt(client):
+    fake = FakeLLM({**VALID_OUTPUT, "follow_up_question": FOLLOW_UP_TEXT})
+    _use(fake)
+    session_id = _started_session(client, interview_type="mixed")
+
+    _answer_and_evaluate(client, session_id)
+
+    system, user = fake.prompts[0]
+    assert "Interview type: mixed" in user
+    assert "Match the interview type" in system
+
+
 def test_generated_questions_still_complete_at_the_budget(client, db_session):
     payloads = [
         {
